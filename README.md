@@ -2,11 +2,11 @@
 
 Reproducibility code accompanying the manuscript:
 
-> **A six-gene lipid metabolism score tracks copy-number clusters independently
-> of grade in dedifferentiated liposarcoma**
+> **Lipid metabolic signature marks adipocyte-like components and metabolic
+> heterogeneity in dedifferentiated liposarcoma**
 
 The repository holds the analysis code and the governance locks behind the
-reported statistics. It is intentionally **not** a copy of the manuscript.
+reported analysis. It is intentionally **not** a copy of the manuscript.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23274039.svg)](https://doi.org/10.5281/zenodo.23274039)
 [![License: CC BY 4.0](https://img.shields.io/badge/License-CC%20BY%204.0-lightgrey.svg)](LICENSE)
@@ -15,6 +15,7 @@ Every published version is archived on Zenodo. **Cite the concept DOI**
 `10.5281/zenodo.23274039` — it always resolves to the newest version, so a
 citation stays correct when the code is updated. To pin the exact snapshot a
 result came from, use that version's own DOI instead (listed on the Zenodo page).
+The newest release is **v1.2.0** (this tree).
 
 ---
 
@@ -22,11 +23,11 @@ result came from, use that version's own DOI instead (listed on the Zenodo page)
 
 | | Item | Note |
 |---|---|---|
-| ✅ | `scripts/01_analysis/` | analysis code behind the figures and tables — single-cell, TCGA-SARC, GSE cohorts, score definition |
-| ✅ | `scripts/02_figures/` | one script per figure panel, plus the shared plotting library and the assembly kit |
-| ✅ | `scripts/07_bulk_validation/` | two independent implementations of the GSE221492 validation + QC assertions |
-| ✅ | `scripts/09_qc/` | assertions that tie the code output to the reported values |
-| ✅ | `governance/` | analysis plan, metadata locks, limitations register |
+| ✅ | `scripts/01_analysis/` | analysis code behind the figures — single-cell, TCGA-SARC, GSE cohorts, score definition, deconvolution and benchmark branch, figure-input tables |
+| ✅ | `scripts/02_figures/` | one script per figure (Fig. 1–6, Fig. S1–S2); `panel_manifest.csv` maps each of the 31 main-figure panels to its script and inputs |
+| ✅ | `scripts/09_qc/` | assertions that tie the code output to the values the manuscript reports |
+| ✅ | `scripts/07_bulk_validation/` | paired-composition module of the previous (2026-11) manuscript, retained for provenance — **not part of this paper**, see its README |
+| ✅ | `governance/` | analysis plan, metadata locks, limitations register, seed record |
 | ✅ | `reproducibility/session_info/` | environment of record, plus `required_packages.txt` derived from the code |
 | ✅ | `README.md`, `DATA_SOURCES.md`, `PROVENANCE.md` | documentation |
 | ❌ | manuscript text (`.docx`, `.html`) | excluded — plagiarism-corpus risk |
@@ -41,13 +42,24 @@ The exclusion list is not only a `.gitignore` convention:
 a stray `git add -f` or a renamed pattern is caught rather than silently
 committed. Run it before every push.
 
+> **What changed in v1.2.0 (2026-12-18).** The tree now mirrors the current
+> manuscript: figures are Fig. 1–6 and Fig. S1–S2 (31 main-figure panels,
+> `scripts/02_figures/panel_manifest.csv`); `scripts/01_analysis/deconv/` adds the
+> deconvolution and ground-truth benchmark branch the paper rests on;
+> `scripts/01_analysis/fig_inputs/` holds the two per-sample tables the figure
+> scripts read; `scripts/09_qc/assert_manuscript_numbers.py` asserts the values
+> the paper reports; the documents and `CITATION.cff` carry the current title.
+> The paired-composition module in `scripts/07_bulk_validation/` belongs to the
+> previous manuscript; its values are **no longer reported** and it is kept,
+> unchanged, for provenance only.
+
 > **Consequence worth stating plainly.** Because `data/` and `results/` are not
 > shipped, **this repository cannot be executed end-to-end as-is**. It is
 > auditable as it stands — you can read every step of the analysis and check the
 > assertions — but reproducing the numbers requires first downloading the source
-> data (`DATA_SOURCES.md`) and then running the pipeline (`run_all.sh`). The
-> result tables behind every number in the manuscript are available from the
-> corresponding author on request.
+> data (`DATA_SOURCES.md`), then running the analysis chain (each module's
+> README) and finally `run_all.sh`. The result tables behind every number in the
+> manuscript are available from the corresponding author on request.
 
 ---
 
@@ -57,23 +69,22 @@ All datasets are public; **no new sequence data were generated**. Accessions and
 per-file provenance (including recorded byte sizes) are in
 [`DATA_SOURCES.md`](DATA_SOURCES.md).
 
-Primary cohort for the validation module in `scripts/07_bulk_validation/`:
+| Cohort | Size | Role in this release |
+|---|---|---|
+| TCGA-SARC | 50 DDLPS, 23 deaths | copy-number clusters, tumour purity, outcome; Fig. 1D, Fig. 4 |
+| GSE221493 | 101,890 cells / 17 patients | single-cell reference for every fraction; Fig. 5, deconvolution branch |
+| GSE221492 | 53 samples / 41 patients | mixed series; bulk input of the deconvolution branch; Fig. 1B–C, E, Fig. 3 |
+| GSE21122 | 158 samples | external cohort; Fig. 1A |
+| GSE159659 | 45 samples | external cohort; Fig. 1A |
+| GSE30929 | 140 samples (DFS) | outcome cohort, validation scripts |
 
-| | |
-|---|---|
-| Accession | **GSE221492** (bulk RNA-seq atlas of liposarcoma) |
-| Samples | 53 samples / 41 patients |
-| File used | `GSE221492_bulk_LPS_atlas_raw_counts_matrix.tsv.gz` |
-
-Place the downloaded file at:
+Downloaded files follow the layout `data/<accession>/raw/...`; the deconvolution
+branch also reads a small set of derived single-cell inputs from the work tree
+(`_work/` under `LPS_WORK_ROOT`). For GSE221492 the file used is
 
 ```
 data/GSE221492_bulk/raw/GSE221492_bulk_LPS_atlas_raw_counts_matrix.tsv.gz
 ```
-
-The pipeline locates the repository root via the `LPS_ROOT` environment variable
-and falls back to inferring it from the script location, so the working
-directory does not matter.
 
 ---
 
@@ -84,16 +95,18 @@ Verified on the environment of record (`reproducibility/session_info/`):
 | | Version |
 |---|---|
 | R | 4.6.0 (2026-04-24 ucrt), x86_64-w64-mingw32 |
-| R packages | `data.table`, `ggplot2`, `dplyr`, `tidyr` |
 | Python | 3.13 |
-| Python packages | `numpy`, `scipy` |
 
-The R implementation deliberately uses only those four packages, so it runs on a
-stock CRAN setup. The analysis and figure code needs more — the full set that the
-scripts actually load is listed in
+The code loads more than the base set — the full list that the scripts actually
+load is in
 [`reproducibility/session_info/required_packages.txt`](reproducibility/session_info/required_packages.txt)
-(derived from `library()` / `import` across the tree, because the archived
-sessionInfo files record only base R).
+(derived from `library()` / `requireNamespace()` / `import` across the tree,
+because the archived sessionInfo files record only base R). The deconvolution
+branch additionally needs `MuSiC`, `BayesPrism`, `e1071`, `nnls` and
+`S4Vectors`; the single-cell branch needs `Seurat`, `harmony`, `AUCell` and
+`SingleCellExperiment`. The retained R implementation in
+`scripts/07_bulk_validation/` uses only `data.table`, `ggplot2`, `dplyr` and
+`tidyr`.
 
 ---
 
@@ -104,9 +117,9 @@ git clone https://github.com/wqxrmyy/LipidScore_DDLPS.git
 cd LipidScore_DDLPS
 
 # 1) fetch the source data (see DATA_SOURCES.md for the accessions)
-#    -> data/GSE221492_bulk/raw/GSE221492_bulk_LPS_atlas_raw_counts_matrix.tsv.gz
+#    -> data/GSE221492_bulk/raw/... , data/TCGA_SARC/raw/... , GSE221493 inputs
 
-# 2) run both implementations and the cross-check
+# 2) assertions over the result tables + repository hygiene
 sh run_all.sh
 ```
 
@@ -118,47 +131,86 @@ sh run_all.sh
 > previously occupied this repository. It has been withdrawn and is not
 > reachable from any ref.
 
-`run_all.sh` runs, in order: the R implementation, the Python implementation,
-the cross-validation assertions, and the repository hygiene check. Any failing
-assertion exits non-zero.
+`run_all.sh` runs, in order: `scripts/09_qc/assert_manuscript_numbers.py` (which
+needs `results/`, not shipped — see below) and the repository hygiene check. Any
+failing assertion exits non-zero.
 
-To run a single step:
+To rebuild `results/` first, run the analysis chain (order and dependencies in
+`scripts/01_analysis/deconv/README.md` and `scripts/02_figures/README.md`):
 
 ```sh
-Rscript         scripts/07_bulk_validation/01_lipid_score_bulk.R
-python          scripts/07_bulk_validation/01_lipid_score_gse221492.py
-python          scripts/09_qc/assert_manuscript_numbers.py
-python          scripts/00_repo_hygiene/check_hygiene.py
+export LPS_DATA_ROOT=$PWD          # holds data/ and results/
+export LPS_WORK_ROOT=$PWD          # holds _work/ for the single-cell inputs
+export LPS_FIG_ROOT=$PWD/scripts/02_figures
+
+Rscript scripts/01_analysis/deconv/s500_build_ref.R
+Rscript scripts/01_analysis/deconv/s502_music5_gse221492.R
+Rscript scripts/01_analysis/deconv/s503_bayesprism_gse221492.R
+Rscript scripts/01_analysis/deconv/s504_pseudobulk_benchmark.R
+Rscript scripts/01_analysis/deconv/s505_prep_cibersortx.R
+Rscript scripts/01_analysis/deconv/s506_bayesprism_benchmark.R
+Rscript scripts/01_analysis/deconv/s507_nnls_benchmark.R
+Rscript scripts/01_analysis/deconv/s511_cibersort_svr.R
+Rscript scripts/01_analysis/deconv/s512_benchmark_cibersort.R
+Rscript scripts/01_analysis/deconv/s508_compare_methods.R
+Rscript scripts/01_analysis/deconv/s509_loo_bias.R
+Rscript scripts/01_analysis/deconv/s514b_lopo.R
+Rscript scripts/01_analysis/deconv/s514_qc_adj.R
+Rscript scripts/01_analysis/deconv/s514_summary.R
+Rscript scripts/01_analysis/deconv/s513_gates_tcga.R
+Rscript scripts/01_analysis/fig_inputs/s518_dump_panel_scores.R
+Rscript scripts/01_analysis/fig_inputs/s519_tcga_12q_dosage.R
+
+Rscript scripts/02_figures/fig5/fig5.R     # writes results/sc_*.csv first
+Rscript scripts/02_figures/fig1/fig1.R
+Rscript scripts/02_figures/fig2/fig2.R
+Rscript scripts/02_figures/fig3/fig3.R
+Rscript scripts/02_figures/fig4/fig4.R
+Rscript scripts/02_figures/fig6/fig6.R
+Rscript scripts/02_figures/figS/figS.R
 ```
+
+Two steps were run on the authoring machine but are not needed for the
+assertions: `s501` (the 10-compartment MuSiC run; its by-compartment check is
+superseded by `s502`) and `s514f2` / `s514e` (console-only sensitivity prints).
+BayesPrism needs 40+ minutes per run; `s503` and `s506` save every expensive
+object before post-processing.
 
 ---
 
-## What is reproduced
+## What the manuscript reports, and where each check lives
 
-`scripts/07_bulk_validation/` contains **two independent implementations** of the
-same analysis. They are kept side by side on purpose: the Python implementation
-is the origin of the numbers in the manuscript, the R implementation is an
-independent re-derivation, and `scripts/09_qc/assert_manuscript_numbers.py`
-requires them to agree digit-for-digit before either is trusted.
+The paper asks what a six-gene lipid-metabolism score measures in DDLPS, and
+whether a deconvolution fraction can stand in for it. The answer rests on four
+checks, applied in a fixed order (Fig. 2B):
 
-Reported in the manuscript vs. produced by the code (GSE221492, paired
-components):
+| Check | What it asks | Where it is shown | Code |
+|---|---|---|---|
+| External calibration across cohorts | whether the score sits on a common scale | Fig. 1A | `scripts/02_figures/fig1/fig1.R` |
+| Response to the expected gradient | whether it tracks adipocyte content where adipocytes are present, and copy-number context where they are absent | Fig. 1B–F, 3A–E, 4A–F | `fig1.R`, `fig3.R`, `fig4.R` |
+| A detection floor in the deconvolution | whether a fraction of zero can be told from a small fraction | Fig. 3C–D, 6A | `fig3.R`, `fig6.R` |
+| Agreement with truth, not with markers | whether estimates recover known mixtures, and whether marker agreement would reveal their offsets | Fig. 6A–E | `fig6.R` |
 
-| Quantity | Manuscript | Source |
-|---|---|---|
-| Patients with strictly paired components | 8 | `*_summary.csv` |
-| Paired mean Δ | **−0.587** | `*_paired_delta.csv` |
-| Pairs with DD < WD | 6 of 8 | `*_summary.csv` |
-| Wilcoxon signed-rank P | **0.078125** | `*_summary.csv` |
-| Unpaired DD mean | −0.305 | `*_summary.csv` |
-| Unpaired WD mean | +0.164 | `*_summary.csv` |
-| Unpaired Δ / Welch P | −0.469 / 0.025 | `*_summary.csv` |
-| AUC, DD vs WD / P | 0.249 / 0.013 | `*_summary.csv` |
+### Figure map
 
-Note that the manuscript reports the **mean** paired Δ. The **median** paired Δ
-(−0.689) is also produced but is not a reported value; the two were once
-conflated in the R implementation, which is why both are now emitted under
-explicit labels.
+| Figure | Panels | Script | Content |
+|---|---|---:|---|
+| Fig. 1 | 6 (A–F) | `fig1/fig1.R` | The score has no external scale; what it tracks depends on the section |
+| Fig. 2 | 3 (A–C) | `fig2/fig2.R` | Two readings of the same score, and the four checks that separate them |
+| Fig. 3 | 5 (A–E) | `fig3/fig3.R` | Within adipocyte-containing regions the score tracks adipocyte content |
+| Fig. 4 | 6 (A–F) | `fig4/fig4.R` | In adipocyte-poor tumours the score follows copy-number context, not 12q dosage |
+| Fig. 5 | 6 (A–F) | `fig5/fig5.R` | The single-cell reference behind every fraction |
+| Fig. 6 | 5 (A–E) | `fig6/fig6.R` | Deconvolution fractions carry a predictable offset that marker-gene agreement does not detect |
+| Fig. S1 | 3 (A–C) | `figS/figS.R` | Where in the tumour the score can be located — CellChat signalling, RICTOR/CD36 co-localisation, TAM3→tumour ligand–receptor pairs |
+| Fig. S2 | 3 (A–C) | `figS/figS.R` | What the score couples to, what the data can power, and paired pseudotime |
+
+31 main-figure panels in six figures, plus six supplementary panels; the
+manuscript also carries three tables and a Text S1, which live on the manuscript
+side. Each figure script draws every panel of its figure, recomputes every
+statistic it prints and asserts it against the reported value (`stopifnot`), so
+a figure cannot drift from the text. `scripts/02_figures/panel_manifest.csv`
+lists all 31 panels with the script that draws each one and the data files it
+reads.
 
 ---
 
@@ -166,8 +218,8 @@ explicit labels.
 
 `scripts/01_analysis/` and `scripts/02_figures/` carry the code that produced the
 figures and tables. They are published as they were executed, one script per
-analytic step or per panel, so a reader can trace any reported number back to the
-step that computed it.
+analytic step or per figure, so a reader can trace any reported number back to
+the step that computed it.
 
 | Module | Directory | What it covers |
 |---|---|---|
@@ -176,7 +228,9 @@ step that computed it.
 | GSE cohorts | `scripts/01_analysis/validation/` | HR, C-index and direction checks for GSE30929 / GSE21122 / GSE159659 |
 | Acquisition | `scripts/01_analysis/fetch/` | GEO/TCGA download and unpacking, cohort tiering |
 | Score definition | `scripts/01_analysis/caliber/` | the six-gene formula, Ensembl checks, four endpoints, subgroup re-checks |
-| Figures | `scripts/02_figures/` | one script per panel; shared library in `utils/`, assembly in `assemble/` |
+| Deconvolution and benchmark | `scripts/01_analysis/deconv/` | GSE221493 reference → MuSiC / BayesPrism / CIBERSORTx → 72-mixture ground-truth benchmark → LOPO, depth adjustment, TCGA gate (v1.2.0) |
+| Figure-input tables | `scripts/01_analysis/fig_inputs/` | per-sample `fig3_panel_scores.csv` and `fig4_12q_dosage.csv` (v1.2.0) |
+| Figures | `scripts/02_figures/` | Fig 1–6, Fig S1–S2; `panel_manifest.csv`; README with the run order |
 
 **Paths.** The scripts read their roots from the environment instead of hard-coding
 a developer machine:
@@ -185,7 +239,7 @@ a developer machine:
 |---|---|---|
 | `LPS_DATA_ROOT` | project root holding `data/` and `results/` | `.` |
 | `LPS_FIG_ROOT` | figure working root — `scripts/02_figures/` | `.` |
-| `LPS_WORK_ROOT` | internal work tree referred to by a few analysis steps | `.` |
+| `LPS_WORK_ROOT` | internal work tree referred to by some analysis steps (`_work/`) | `.` |
 | `R_BIN_DIR` | directory holding `Rscript` (only where one script shells out) | `.` |
 
 ```sh
@@ -201,31 +255,17 @@ them carried absolute paths into a personal notes directory. Those are
 **provenance of the document, not code behind the paper**, and are not published.
 The selection is recorded file by file in
 [`scripts/SELECTION.json`](scripts/SELECTION.json), not applied by pattern.
+v1.2.0 adds 20 analysis scripts (18 in `deconv/`, 2 in `fig_inputs/`) and
+replaces the v1.1.0 figure subtree with 7 scripts that draw the current figures;
+the superseded v1.1.0 figure scripts remain in git history at tag `v1.1.0`.
 
 ---
 
-## Cross-validation
+## Two implementation pitfalls, documented (retained module)
 
-`scripts/09_qc/assert_manuscript_numbers.py` checks three layers:
-
-- **L1 — implementations agree**: per-patient Δ, n, DD<WD count, P, mean and
-  median Δ must match between R and Python.
-- **L2 — reported values**: every number in the table above is asserted against
-  both implementations.
-- **L3 — manuscript text** (optional, `--manuscript PATH`): the manuscript
-  really prints those numbers — guarding against the failure mode where the code
-  is right and the text is wrong.
-
-The two implementations agree to within `4.5e-5` on Δ, which is the rounding
-floor of the JSON object (values stored to 4 decimals).
-
----
-
-## Two implementation pitfalls, documented
-
-Both were found and fixed during preparation of this repository; they are
-recorded here because either one silently shifts the reported Δ in its third
-decimal.
+Both were found and fixed during preparation of v1.1.0, in the retained
+`scripts/07_bulk_validation/` module; they are recorded here because either one
+silently shifts the paired Δ of that module in its third decimal.
 
 **1. Library size must be computed before collapsing duplicate gene symbols.**
 Collapsing duplicate `hgnc_symbol` rows discards 12,873 of 45,473 rows (28.3%)
@@ -237,9 +277,33 @@ denominator is the *only* downstream effect. It changes the paired mean Δ from
 **2. `DDLPS_sWD` is not `DDLPS_WD`.** The strict paired set requires a patient to
 have both a genuine `DDLPS_WD` and a `DDLPS_DD` sample → n = 8. Folding
 superficial well-differentiated components into the WD group yields n = 10, a
-result **the manuscript never reports**. The R implementation previously
+result **that manuscript never reports**. The R implementation previously
 labelled the n=10 analysis "Main" and the n=8 analysis "Sensitivity"; the
-priority is now reversed to match the manuscript.
+priority is now reversed to match that manuscript.
+
+---
+
+## Cross-validation
+
+`scripts/09_qc/assert_manuscript_numbers.py` reads the per-sample tables under
+`results/` and checks three layers:
+
+- **L1 — reported values**: every headline number that is a function of a
+  per-sample table (correlation coefficients, group means, ranges, slopes, RMSE,
+  Spearman coefficients) is recomputed from the table and must equal the value
+  the manuscript prints, at the printed precision;
+- **L2 — design counts and table agreement**: sample counts, cluster sizes, the
+  72-mixture design (4 patients x 6 fractions x 3 replicates), the zero-fraction
+  counts, and the identity of columns shared by two tables;
+- **L3 — manuscript text** (optional, `--manuscript PATH`): the manuscript
+  actually prints those numbers — guarding against the failure mode where the
+  code is right and the text is wrong.
+
+Model-based quantities (partial correlations, Cox models) are computed in
+`scripts/01_analysis/deconv/s513_gates_tcga.R` and asserted inside
+`scripts/02_figures/fig4/fig4.R`; the QC script does not refit them. The
+assertion output prints one line per check in English and exits non-zero if any
+check fails.
 
 ---
 
@@ -249,17 +313,18 @@ priority is now reversed to match the manuscript.
 scripts/
   00_repo_hygiene/check_hygiene.py            no manuscript/figures/snapshots tracked
   01_analysis/                                scrna/ tcga/ validation/ fetch/ caliber/
-  02_figures/                                 fig1…fig5/ figS1…figS3/ utils/ assemble/
-  07_bulk_validation/01_lipid_score_bulk.R    independent implementation (R)
-  07_bulk_validation/01_lipid_score_gse221492.py   reference implementation (Python)
-  09_qc/assert_manuscript_numbers.py          three-layer cross-validation
-  SELECTION.json                              what the 2026-11 archive held and what was dropped
+                                              deconv/ fig_inputs/
+  02_figures/                                 fig1…fig6/ figS/ panel_manifest.csv README.md
+  07_bulk_validation/                         retained module of the 2026-11 manuscript (not current)
+  09_qc/assert_manuscript_numbers.py          three-layer assertion over results/
+  SELECTION.json                              what the archive held, what was dropped, what v1.2.0 added
 governance/
   analysis_plan/analysis_plan_v1.md           pre-registered analysis plan
   metadata_lock/                              frozen gene sets, sample manifests, annotations
   limitations/                                limitations register per analysis
+  reproducibility_seeds.md                    seeds of the released scripts
 reproducibility/session_info/                 environment of record + required_packages.txt
-run_all.sh                                    one-shot pipeline
+run_all.sh                                    assertions + hygiene
 DATA_SOURCES.md                               dataset accessions and per-file provenance
 PROVENANCE.md                                 how the commit history was reconstructed
 ```
@@ -268,20 +333,22 @@ PROVENANCE.md                                 how the commit history was reconst
 
 ## History
 
-The commit history is **reconstructed from file timestamps** — the analysis
-predates any commit, so the history orders artefacts rather than recording the
-work as it happened. This is disclosed in full, including what could not be
-recovered, in **[`PROVENANCE.md`](PROVENANCE.md)**. Please read it before drawing
-conclusions from commit dates.
+The commit history up to v1.1.0 is **reconstructed from file timestamps** — the
+analysis predates any commit, so the history orders artefacts rather than
+recording the work as it happened. v1.2.0 (2026-12-18) is a single commit on top
+of v1.1.0. This is disclosed in full, including what could not be recovered, in
+**[`PROVENANCE.md`](PROVENANCE.md)**. Please read it before drawing conclusions
+from commit dates.
 
 ---
 
 ## A note on language
 
 The analysis code carries its comments in **Chinese**, the working language of
-the project — this includes `scripts/07_bulk_validation/` and `scripts/09_qc/`.
-The documentation you are reading, `DATA_SOURCES.md`, `PROVENANCE.md`, all
-assertion output and every commit message are in English.
+the project — this includes `scripts/01_analysis/deconv/`,
+`scripts/07_bulk_validation/` and `scripts/09_qc/`. The documentation you are
+reading, `DATA_SOURCES.md`, `PROVENANCE.md`, all assertion output and every
+commit message are in English.
 
 If you are reviewing the code and a comment is unclear, please open an issue.
 The analysis logic itself is language-independent, and the QC script prints its
@@ -296,8 +363,8 @@ publication) and this archive. The archive DOI is the **concept DOI**, which
 resolves to the newest published version:
 
 ```
-Xiao, W. (2026). LipidScore-DDLPS: analysis code for a six-gene
-lipid-metabolism score in dedifferentiated liposarcoma (v1.1.0).
+Xiao, W. (2026). Lipid metabolic signature marks adipocyte-like components and
+metabolic heterogeneity in dedifferentiated liposarcoma (v1.2.0).
 Zenodo. https://doi.org/10.5281/zenodo.23274039
 ```
 
@@ -306,10 +373,10 @@ BibTeX:
 ```bibtex
 @software{xiao_lipidscore_ddlps_2026,
   author    = {Xiao, Weihua},
-  title     = {LipidScore-DDLPS: analysis code for a six-gene
-               lipid-metabolism score in dedifferentiated liposarcoma},
+  title     = {Lipid metabolic signature marks adipocyte-like components and
+               metabolic heterogeneity in dedifferentiated liposarcoma},
   year      = {2026},
-  version   = {v1.1.0},
+  version   = {v1.2.0},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.23274039},
   url       = {https://doi.org/10.5281/zenodo.23274039}

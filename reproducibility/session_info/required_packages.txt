@@ -1,40 +1,45 @@
-# Packages referenced by the published code
-# Derived mechanically from library()/require()/import in scripts/ on 2026-11-08.
-# The archived sessionInfo files record only base R; this list is what the code
-# actually loads, so it is the useful minimum for a fresh environment.
+# Packages referenced by the published code in v1.2.0
+# Derived mechanically from library()/require()/requireNamespace() and import in
+# scripts/ on 2026-12-18. The archived sessionInfo files record only base R;
+# this list is what the code actually loads, so it is the useful minimum for a
+# fresh environment.
+#
+# Relative to the v1.1.0 list: added BayesPrism, MuSiC, S4Vectors, e1071, nnls
+# (deconvolution branch); dropped gridExtra, magick, reshape2, scattermore,
+# viridisLite, which the v1.2.0 figure scripts no longer reference.
 
 [R]
 AUCell
 AnnotationDbi
+BayesPrism
 CellChat
 ConsensusClusterPlus
 FNN
 GSVA
 Matrix
+MuSiC
+S4Vectors
 Seurat
 SingleCellExperiment
 data.table
 dplyr
+e1071
 future
 ggplot2
-gridExtra
 harmony
 irlba
 jsonlite
-magick
 msigdbr
+nnls
 org.Hs.eg.db
 pROC
 patchwork
-reshape2
 scales
-scattermore
 slingshot
 survival
 survminer
 tidyr
 timeROC
-viridisLite
 
 [Python]
 concurrent

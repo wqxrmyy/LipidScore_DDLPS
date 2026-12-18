@@ -1,9 +1,32 @@
 {
- "built": "2026-11-08",
- "figure_scripts": 69,
- "analysis_scripts": 101,
- "files_total": 170,
- "files_with_rewritten_paths": 162,
+ "release": "v1.2.0",
+ "built": "2026-12-18",
+ "v1_1_0": {
+  "built": "2026-11-08",
+  "analysis_files": 101,
+  "figure_files": 69,
+  "files_total": 170,
+  "counted": "files under scripts/01_analysis and scripts/02_figures, READMEs included"
+ },
+ "counts": {
+  "analysis_scripts": 120,
+  "figure_scripts": 7,
+  "analysis_files": 123,
+  "figure_files": 9,
+  "files_total": 132,
+  "counted": "*.R / *.py script files for scripts; all files (README, manifest) for files"
+ },
+ "added_in_v1_2_0": {
+  "scripts/01_analysis/deconv": 18,
+  "scripts/01_analysis/fig_inputs": 2,
+  "note": "s500-s514f2*.R and s518-s519 from the 2026-11 submission working set; s510_md2docx.py and s515-s517 are manuscript tools and were not published"
+ },
+ "replaced_in_v1_2_0": {
+  "scripts/02_figures": "7 scripts (fig1-fig6, figS) + panel_manifest.csv (31 panels) + README.md; supersede the 69 files of v1.1.0, which remain in git history at tag v1.1.0"
+ },
+ "retained_not_current": {
+  "scripts/07_bulk_validation": "paired-composition module of the 2026-11 manuscript; values no longer reported, not read by scripts/09_qc of v1.2.0"
+ },
  "dropped_analysis": [
   "scrna/s33_s32a_setup.py",
   "scrna/s34_f6_fix738.py",

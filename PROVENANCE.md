@@ -103,3 +103,30 @@ If your reading of this repository's history matters for your decision, the
 last two commands are the ones that carry the actual weight: the first only
 tells you *when* the files were stamped, the last two tell you whether the
 science in them holds up.
+
+
+---
+
+## v1.2.0 — what changed, and what that does to the history
+
+Released **2026-12-18** as a single commit on top of v1.1.0 (`06c57d5`,
+2026-11-08). The commit message dates the release; it is not a work date.
+
+| Path | Change |
+|---|---|
+| `scripts/02_figures/` | replaced by 7 scripts that draw Fig. 1–6 and Fig. S1–S2, `panel_manifest.csv` (31 main-figure panels) and a README; the 69 files of v1.1.0 are superseded and stay reachable at tag `v1.1.0` |
+| `scripts/01_analysis/deconv/` | new — 18 scripts: GSE221493 reference, MuSiC / BayesPrism / CIBERSORTx, 72-mixture ground-truth benchmark, LOPO, depth adjustment, TCGA gate |
+| `scripts/01_analysis/fig_inputs/` | new — 2 scripts writing the per-sample tables `fig3_panel_scores.csv` and `fig4_12q_dosage.csv` |
+| `scripts/01_analysis/README.md` | group table extended by the two new branches |
+| `scripts/09_qc/assert_manuscript_numbers.py` | rewritten for the values the current manuscript reports (the paired-Δ assertions of v1.1.0 are retired with the module they belonged to) |
+| `scripts/07_bulk_validation/` | retained unchanged; now marked **not part of the current manuscript** by its README |
+| `scripts/SELECTION.json` | extended with the v1.2.0 counts and additions |
+| `README.md`, `CITATION.cff`, `DATA_SOURCES.md`, `reproducibility/session_info/required_packages.txt` | rewritten for the current title, figure set, data inputs and package set |
+| `governance/reproducibility_seeds.md` | seeds of the released scripts added |
+| `run_all.sh` | now runs the manuscript assertions and the hygiene check (the v1.1.0 pipeline script of the retained module is not called) |
+
+The path edits applied to the ported scripts are mechanical: authoring-machine
+absolute paths became the repository's `LPS_*` environment variables, and CRLF
+line endings became LF. No calculation or assertion was changed. Where a stale
+comment had to be corrected, the script says so in its header (one instance:
+`s500_build_ref.R` said "9 compartments" where the map yields 10).

@@ -1,23 +1,25 @@
 # Random seeds used across the study
 
-The manuscript states that "all analysis scripts, session information and
-random seeds are available". This file records the seeds so that the
-statement is verifiable.
+The manuscript states that the analysis scripts, session information and
+random seeds are available. This file records the seeds so that the statement
+is verifiable.
 
 ## Scope: this repository vs. the rest of the study
 
-**The analysis released in this repository (`scripts/07_bulk_validation/`,
-`, `scripts/09_qc/`) is deterministic and uses no random seed at all.** The
-GSE221492 paired-component statistics are computed by exact enumeration
-(Wilcoxon signed-rank), by z-score averaging, and by ranking (AUC) — none of
-these draws random numbers. Re-running the module reproduces the reported
-values bit-for-bit without any seed being set.
+**The module released in v1.1.0 (`scripts/07_bulk_validation/`, together with
+the `scripts/09_qc/` assertions of that release) is deterministic and uses no
+random seed at all.** The GSE221492 paired-component statistics are computed by
+exact enumeration (Wilcoxon signed-rank), by z-score averaging, and by ranking
+(AUC) — none of these draws random numbers. Re-running the module reproduces
+the reported values bit-for-bit without any seed being set.
 
-The seeds below belong to the **other modules of the study** (TCGA-SARC
-survival / discrimination analysis, mediation and power analyses, and the
-permutation-test figures). Those scripts were developed in the project
-working area and are **not** part of this repository; the seed values are
-recorded here so that the corresponding analyses remain reproducible.
+**That is no longer true of the whole tree.** The deconvolution branch and the
+figure scripts added in v1.2.0 do draw random numbers, and every draw is seeded
+explicitly; the seeds are listed in the second table below. The seeds in the
+first table belong to other modules of the study (TCGA-SARC survival /
+discrimination analysis, mediation and power analyses, earlier permutation
+figures) developed in the project working area and **not** part of this
+repository; they are recorded so that those analyses remain reproducible.
 
 ## How this table was produced
 
@@ -27,6 +29,22 @@ grep -rnoE 'set\.seed\([0-9]+\)|SEED *= *[0-9]+|default_rng\([0-9]+\)|random_sta
 ```
 
 Regenerate with `_work/s103_seeds_inventory.py --scan <working-area>`.
+
+## Seeds in the released scripts (v1.2.0)
+
+| Script | Line | Seed | Used for |
+|---|---:|---:|---|
+| `scripts/01_analysis/deconv/s500_build_ref.R` | 62 | `20261125` | downsampling to <=200 cells per patient x compartment |
+| `scripts/01_analysis/deconv/s504_pseudobulk_benchmark.R` | 44 | `20261125` | Poisson sequencing noise of the 72 simulated mixtures |
+| `scripts/01_analysis/deconv/s509_loo_bias.R` | 27 | `20261125` | Poisson noise of the 17-patient leave-one-out mixtures |
+| `scripts/01_analysis/deconv/s511_cibersort_svr.R` | 32 | `20261125` | gene-label permutations of the nu-SVR null distribution |
+| `scripts/02_figures/fig1/fig1.R` | 150 | `7` | point jitter, panel A |
+| `scripts/02_figures/fig1/fig1.R` | 183 | `11` | point jitter, panel B |
+| `scripts/02_figures/fig1/fig1.R` | 212 | `3` | point jitter, panel C |
+| `scripts/02_figures/fig4/fig4.R` | 130 | `11` | point jitter, panel A |
+| `scripts/02_figures/fig5/fig5.R` | 145 | `20261126` | point jitter, panel A |
+
+## Seeds recorded from the wider project (v1.1.0 record, kept unchanged)
 
 ## Seeds
 
