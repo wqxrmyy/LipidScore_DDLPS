@@ -53,7 +53,7 @@ A("dim = ", paste(dim(obj), collapse = " x "), "time consuming",
 ## Release scale.data (Step 6 and Fig5 panels are not dependent; only counts/data are retained)
 freed <- tryCatch({
   if ("scale.data" %in% Layers(obj[["RNA"]])) { obj[["RNA"]]$scale.data <- NULL; TRUE } else FALSE
-}, error = function(e) { A("(scale.data release skipped:", conditionMessage(e), "）"); FALSE })
+}, error = function(e) { A("  (scale.data release skipped: ", conditionMessage(e), ")"); FALSE })
 A("scale.data released: ", freed, "   (not needed from Step 6 on; s6.rds holds counts/data only)")
 gc(verbose = FALSE)
 

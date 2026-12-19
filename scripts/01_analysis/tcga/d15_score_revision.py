@@ -11,7 +11,7 @@ Variations (all based on the same original formula of "z-score across samples �
   v_pparg_cd36: PPARG + CD36 (target axis for Card C)
 
 end:
-  TCGA（DDLPS-only, n=50）
+  TCGA (DDLPS-only, n=50)
    T1 r(score, CN cluster) original
    T2 r(score, CN cluster) control purity ← Card D main indicator
    T3 r(score, CN cluster) control purity+grade+mitosis ← Card D full control index

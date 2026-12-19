@@ -6,7 +6,7 @@
 ## Memory strategy: subset the matrix to "pathway gene union" before GSVA (avoiding 49632x36592 dense explosion)
 ## convention: Q4 four convention; Q3 dual track (including A-PPARG); path = MSigDB Hallmark + KEGG theme
 ## Output: fig6_data/cell_meta_tumor.csv, fig6_data/panelB_pathway_*.csv,
-##        _work/s33_6b_report.txt、s33_6d2_sample_coupling.csv
+##        _work/s33_6b_report.txt, s33_6d2_sample_coupling.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(Seurat); library(Matrix); library(GSVA); library(msigdbr); library(data.table) })
@@ -112,7 +112,7 @@ kset <- kset[intersect(c("KEGG_MTOR_SIGNALING_PATHWAY", "KEGG_PPAR_SIGNALING_PAT
                          "KEGG_FATTY_ACID_METABOLISM", "KEGG_OXIDATIVE_PHOSPHORYLATION",
                          "KEGG_ADIPOCYTOKINE_SIGNALING_PATHWAY"), names(kset))]
 PWS <- c(hset, kset)
-A("total", length(PWS), "Hallmark", length(hset), " + KEGG ", length(kset), "）")
+A("  total ", length(PWS), " (Hallmark ", length(hset), " + KEGG ", length(kset), ")")
 ## Memory strategies: subset-to-pathway gene union
 pw_genes <- unique(unlist(PWS))
 pw_genes <- intersect(pw_genes, rownames(obj))

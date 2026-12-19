@@ -2,7 +2,7 @@ import os
 # -*- coding: utf-8 -*-
 """
 S19 · Reverse-engineer and fix the official definition of C-score (Lipid_Metabolism_Score of 02_feature_scores.csv)
-D16 Decision: C The generated script cannot be retrieved, and statistical review is authorized to use the existing file to reverse the fix.
+D16 decided: C — the generated script cannot be recovered; statistical review (P4) is authorized to reconstruct the frozen version from the existing file.
 Criterion: The inverse formula must reproduce C exactly on 253 lines (Pearson r = 1.000000 or residual ≈ 0).
 """
 import pyreadr, csv, math, statistics, itertools, json

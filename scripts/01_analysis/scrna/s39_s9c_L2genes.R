@@ -57,7 +57,7 @@ print(round(pct[ord, c("PTPRC", "PECAM1", "ACTA2", "COL1A1", "MDM2", "CDK4")], 1
 
 # ----Key comparison: Adipo diff vs Normal adipocytes ------------------------------
 A("")
-A("--- ★ Adipo diff vs Normal adipocytes（mean_exp / pct_exp）---")
+A("--- ★ Adipo diff vs Normal adipocytes (mean_exp / pct_exp) ---")
 sub <- df[df$L2 %in% c("Adipo diff", "Normal adipocytes"), ]
 for (g in GENES) {
   a <- sub[sub$gene == g & sub$L2 == "Adipo diff", ]

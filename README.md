@@ -15,7 +15,7 @@ Every published version is archived on Zenodo. **Cite the concept DOI**
 `10.5281/zenodo.23274039` — it always resolves to the newest version, so a
 citation stays correct when the code is updated. To pin the exact snapshot a
 result came from, use that version's own DOI instead (listed on the Zenodo page).
-The newest release is **v1.2.0** (this tree).
+The newest release is **v1.2.1** (this tree).
 
 ---
 
@@ -41,6 +41,11 @@ The exclusion list is not only a `.gitignore` convention:
 `scripts/00_repo_hygiene/check_hygiene.py` asserts against the **git index**, so
 a stray `git add -f` or a renamed pattern is caught rather than silently
 committed. Run it before every push.
+
+> **What changed in v1.2.1 (2026-12-19).** Language only: every comment,
+> docstring and console message is now in English, with a light wording
+> polish. No logic, variable, path, algorithm or numeric result changed and
+> no file was added or removed.
 
 > **What changed in v1.2.0 (2026-12-18).** The tree now mirrors the current
 > manuscript: figures are Fig. 1–6 and Fig. S1–S2 (31 main-figure panels,
@@ -336,23 +341,26 @@ PROVENANCE.md                                 how the commit history was reconst
 The commit history up to v1.1.0 is **reconstructed from file timestamps** — the
 analysis predates any commit, so the history orders artefacts rather than
 recording the work as it happened. v1.2.0 (2026-12-18) is a single commit on top
-of v1.1.0. This is disclosed in full, including what could not be recovered, in
-**[`PROVENANCE.md`](PROVENANCE.md)**. Please read it before drawing conclusions
-from commit dates.
+of v1.1.0; v1.2.1 (2026-12-19) adds the English-only language revision and its
+wording polish. This is disclosed in full, including what could not be
+recovered, in **[`PROVENANCE.md`](PROVENANCE.md)**. Please read it before
+drawing conclusions from commit dates.
 
 ---
 
 ## A note on language
 
-The analysis code carries its comments in **Chinese**, the working language of
-the project — this includes `scripts/01_analysis/deconv/`,
-`scripts/07_bulk_validation/` and `scripts/09_qc/`. The documentation you are
-reading, `DATA_SOURCES.md`, `PROVENANCE.md`, all assertion output and every
-commit message are in English.
+All comments, docstrings and console messages in the released code are in
+**English**. Version 1.2.1 translated them from the original Chinese working
+notes, rewrote internal review shorthand as plain English and applied a light
+wording polish. Logic, variables, paths, algorithms and numeric results were
+not changed. A few Chinese characters remain on purpose, where they are
+functional data rather than prose: two input directory names and one
+reference-heading pattern in `scripts/01_analysis/fetch/`.
 
 If you are reviewing the code and a comment is unclear, please open an issue.
 The analysis logic itself is language-independent, and the QC script prints its
-assertions in English so the numbers can be checked without reading the comments.
+assertions in English so the numbers can be checked without reading the code.
 
 ---
 
@@ -364,7 +372,7 @@ resolves to the newest published version:
 
 ```
 Xiao, W. (2026). Lipid metabolic signature marks adipocyte-like components and
-metabolic heterogeneity in dedifferentiated liposarcoma (v1.2.0).
+metabolic heterogeneity in dedifferentiated liposarcoma (v1.2.1).
 Zenodo. https://doi.org/10.5281/zenodo.23274039
 ```
 
@@ -376,7 +384,7 @@ BibTeX:
   title     = {Lipid metabolic signature marks adipocyte-like components and
                metabolic heterogeneity in dedifferentiated liposarcoma},
   year      = {2026},
-  version   = {v1.2.0},
+  version   = {v1.2.1},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.23274039},
   url       = {https://doi.org/10.5281/zenodo.23274039}

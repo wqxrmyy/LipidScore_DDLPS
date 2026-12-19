@@ -130,3 +130,16 @@ absolute paths became the repository's `LPS_*` environment variables, and CRLF
 line endings became LF. No calculation or assertion was changed. Where a stale
 comment had to be corrected, the script says so in its header (one instance:
 `s500_build_ref.R` said "9 compartments" where the map yields 10).
+
+---
+
+## v1.2.1 — language revision, no change to results
+
+Released **2026-12-19** on top of v1.2.0, across two commits: the first
+translated all comments, docstrings and console / plot-label messages from
+Chinese into English and rewrote internal review shorthand as plain English;
+the second applied a light wording polish and bumped the version to 1.2.1.
+Logic, variables, paths, algorithms and numeric results are unchanged, and the
+same 160 files are tracked. Twelve CJK characters remain where they are
+functional data: two input directory names and one reference-heading pattern
+in `scripts/01_analysis/fetch/`.

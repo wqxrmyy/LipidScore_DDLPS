@@ -6,7 +6,7 @@
 ##           -> Applying the "non-reducing" rule, switch to **sample-level covariation** (a more biologically meaningful test of coupling)
 ## Input: s39_seurat.s6.rds
 ## Output: fig6_data/expr_tumor.rds, cell_meta_tumor.csv;
-##        _work/s33_6a3_report.txt、s33_6d2_sample_coupling.csv
+##        _work/s33_6a3_report.txt, s33_6d2_sample_coupling.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(Seurat); library(Matrix) })
@@ -130,7 +130,7 @@ pairs_c <- list(
   c("tumor_score", "mac_m2like"), c("tumor_score", "mac_CD36"),
   c("tumor_score", "mac_RICTOR"), c("tumor_score", "mac_PPARG"),
   c("tumor_score_noPP", "mac_m2like"), c("tumor_score_noPP", "mac_CD36"))
-A("-- Sampling-level Spearman correlation (n =", nrow(CP), "）--")
+A("  -- Sampling-level Spearman correlation (n = ", nrow(CP), ") --")
 A(sprintf("  %-32s %10s %11s", "pair", "rho", "P"))
 cpl <- list()
 for (p in pairs_c) {

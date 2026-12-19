@@ -148,7 +148,7 @@ for (p in PAIRS) {
       a["acc"], a["base"], a["gain"], b["acc"], b["gain"], b["ngain"])
   PRE  <- rbind(PRE,  a); POST <- rbind(POST, b)
 }
-say("Average: acc %.3f -> %.3f | base %.3f | gain gain %.3f -> %.3f | normalized gain %.3f -> %.3f",
+say("Average: acc %.3f -> %.3f | base %.3f | gain %.3f -> %.3f | normalized gain %.3f -> %.3f",
     mean(PRE[, "acc"]), mean(POST[, "acc"]), mean(PRE[, "base"]),
     mean(PRE[, "gain"]), mean(POST[, "gain"]),
     mean(PRE[, "ngain"]), mean(POST[, "ngain"]))

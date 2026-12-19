@@ -1,7 +1,7 @@
 ## Step 5 Preparation: Export metadata from s4.rds for granular diagnosis (Python side)
 suppressPackageStartupMessages({ library(Seurat) })
 options(future.globals.maxSize = 8000 * 1024^2)
-plan("sequential")   # Windows iron law: Parallelism breaks down and becomes slower on 2GB objects
+plan("sequential")   # Windows caveat: parallel workers break down and run slower on 2 GB objects
 
 p <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s39_seurat.s4.rds")
 obj <- readRDS(p)

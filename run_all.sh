@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # ============================================================================
-# run_all.sh — one-shot check for release v1.2.0.
+# run_all.sh — one-shot check for release v1.2.1.
 #
 # Order: the manuscript assertions over the result tables, then the repository
 # hygiene check. Any failing assertion exits non-zero.
@@ -24,7 +24,7 @@ export LPS_ROOT="$ROOT"
 cd "$ROOT"
 
 echo "=============================================================="
-echo "LipidScore_DDLPS — v1.2.0 checks"
+echo "LipidScore_DDLPS — v1.2.1 checks"
 echo "  repo root: $ROOT"
 echo "=============================================================="
 

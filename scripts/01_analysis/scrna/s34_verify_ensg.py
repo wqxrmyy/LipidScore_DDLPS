@@ -2,7 +2,7 @@
 """
 S34 · Ensembl REST verification of all ENSG IDs required for Fig6 (follow the same method of project s18_ensembl_ids.json)
 
-Iron rule: Do not hard-code gene IDs based on impressions (this project was withdrawn due to FASN probe mismatch S14).
+Hard rule: never hard-code gene IDs from impression (S14 of this project was withdrawn in full because of a FASN probe mismatch).
 Method: POST https://rest.ensembl.org/lookup/id -> Verify display_name == expected symbol.
 Output: _work/s34_ensg_verify.json / .txt (for s34_nocontra.py to read to avoid secondary hard coding)
 """

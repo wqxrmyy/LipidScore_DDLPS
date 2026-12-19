@@ -7,7 +7,7 @@
 # Δf = f_DD,c − f_WD,c ; Δm = m_DD,c − m_WD,c ; m̄/f̄ = mean of two components
 #
 # ★ Default judgment line (registered before analysis, no subsequent adjustment)
-# |C| / (|C|+|T|) ≥ 0.8 → H_comp dominant (pillar 1 = readout of histological composition)
+# |C| / (|C|+|T|) ≥ 0.8 → H_comp dominant (axis 1 = histological-composition readout)
 # ≤ 0.5 → H_state dominant (upgrade: intra-clonal lipid identity plasticity)
 # 0.5–0.8 → Mixed (quantitative reporting ratio)
 #
@@ -154,7 +154,7 @@ def decompose(g, fill="pooled"):
 
 def verdict(ratio):
     if ratio >= 0.8:
-        return "H_comp dominant (pillar 1 = readout of histological composition)"
+        return "H_comp dominant (axis 1 = histological-composition readout)"
     if ratio <= 0.5:
         return "H_state dominant (upgrade: intra-clonal lipid identity plasticity)"
     return "Mix (quantitative reporting ratio)"
@@ -224,7 +224,7 @@ for _, r in agg.head(12).iterrows():
       f"{r['dm']:>8.4f} {r['contrib_C']:>10.5f} {r['contrib_T']:>10.5f}")
 A("")
 
-# ---------------------------------------------------------- Sensitivity analysis analysis
+# ---------------------------------------------------------- Sensitivity analysis
 A("=" * 79)
 A("-- [3] sensitivity analysis (filling rule × granularity, all pre-registered) --")
 A("=" * 79)
@@ -299,7 +299,7 @@ with open(os.path.join(W, "s39_s7_summary.json"), "w", encoding="utf-8") as f:
 A("=" * 79)
 A("-- [5] write output --")
 A("=" * 79)
-A("s7/kitagawa_{patient,class,detail}_L2.csv ｜ s7/kitagawa_sensitivity.csv")
+A("s7/kitagawa_{patient,class,detail}_L2.csv | s7/kitagawa_sensitivity.csv")
 A("s39_s7_summary.json")
 A("")
 A("=" * 79)

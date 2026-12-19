@@ -3,7 +3,7 @@
 ##  ---------------------------------------------------------------------------
 ## Problems with v3: ① The six scoring genes (SREBF1/SCD/HMGCR/ACLY/PPARG/FASN) belong to PPAR/fatty acid/lipogenesis
 ## Equal pathway gene set → forms a **defining cycle** with "pathway activity vs score";
-## ② The relevant scores of P3/statistical review are compared with the scores in the pool to further amplify the cycle;
+## ② The P3/P4 correlations compare scores within the same pool against each other, further amplifying the circularity;
 ## ③ No correction for multiple testing was performed.
 ## This version: ① gs_full and **gs_clean (six genes are eliminated and scored episode by episode)** are reported side by side to quantify the magnitude of the cycle;
 ## ② Each pool simultaneously compares the "same pool score" and "tumor cell (P1) score";

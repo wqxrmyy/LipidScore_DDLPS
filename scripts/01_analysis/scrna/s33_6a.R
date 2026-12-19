@@ -63,7 +63,7 @@ A("")
 nk <- function(l2) sum(md$L2 == l2)
 A("(Control) Normal adipocytes n =", nk("Normal adipocytes"),
   "  auc_mean = ", round(mean(md$score_aucell[md$L2 == "Normal adipocytes"]), 4),
-  "｜Adipo diff n = ", nk("Adipo diff"),
+  " | Adipo diff n = ", nk("Adipo diff"),
   "  auc_mean = ", round(mean(md$score_aucell[md$L2 == "Adipo diff"]), 4))
 A("")
 
@@ -120,7 +120,7 @@ for (k in c("tumor_all", "tumor_noAd")) {
   A("")
 }
 
-## ---- A-PPARG sensitivity analysis: Exclude PPARG and recalculate the score, and recalculate the correlation with RICTOR/CD36 ----
+## ---- A-PPARG sensitivity: drop PPARG, recompute the score, and recompute its correlations with RICTOR/CD36 ----
 A("===============================================================================")
 A("-- Q3 dual-track: score A−PPARG (z mean of 5 genes after excluding PPARG) --")
 A("===============================================================================")

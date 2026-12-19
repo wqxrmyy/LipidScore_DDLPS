@@ -11,9 +11,9 @@
 ## ① The matrix retains the complete union present <- intersect(lost_union, rownames(obj))
 ## (4656, including six scored genes) → full / clean truly comparable;
 ## ② Added part E: full -> clean changes of single column "gene set containing six scored genes"
-## = loop landing point; and report |delta| maximum/median position;
+## = loop endpoint; also report the position of the maximum/median |delta|;
 ## ③ The clean set reads are compared with v4 (the matrix contains 6 more genes that are not in the clean set,
-## GSVA takes only the genes in the set set by set → clean reads should reproduce v4 bit by bit and can be cross-validated).
+## GSVA uses only the genes inside each set → clean reads should reproduce v4 bit by bit and serve as cross-validation).
 ## Output: _work/s34_6b_report.txt/fig6_data/pathway_vs_score.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
@@ -165,7 +165,7 @@ for (i in seq_len(nrow(dd)))
             dd$rho_tum_noPP[i] - dd$rho_tum[i]))
 
 A("")
-A("-- E. ★ Loop landing point: gene set containing six scored genes full -> clean --")
+A("-- E. ★ Loop endpoint: gene set containing the six scored genes, full -> clean --")
 h6 <- tab[tab$pathway %in% names(gs)[has6], ]
 h6$d_rho <- h6$rho_tum - h6$rho_tum_FULL
 h6 <- h6[order(-abs(h6$d_rho)), ]

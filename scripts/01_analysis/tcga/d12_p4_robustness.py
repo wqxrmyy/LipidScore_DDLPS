@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D12 · statistical review: general inspection of robustness of Card D (CN complexity ↔ lipid metabolism)
+"""D12 · statistical review: overall robustness check of Card D (CN complexity ↔ lipid metabolism)
 ① Reproduce the main effect; ② Leave one out method; ③ Permutation test; ④ Cluster 6 split test;
 ⑤ Upgrade to continuous CIN dose (previously unused columns such as paper_CIN / ploidy / genome doublings);
 ⑥ Partial correlation of purity; ⑦ Reconfirmation of independence from 12q amplicon.

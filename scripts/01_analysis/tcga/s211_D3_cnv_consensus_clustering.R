@@ -8,7 +8,7 @@
 #
 # v4 revision (2026-09-28)
 # -------------------
-# [1] Gene coverage coverage check (key, determines sample selection)
+# [1] Gene-coverage check (key: determines sample selection)
 # Not all of GDC's batch of ASCAT2 files are complete. Actual measurement:
 # TCGA-DX-A3U6 26,147 genes, only covering chr1-chr8 → **truncated** (last row and residual row)
 # TCGA-DX-AB36 24,848 genes, only covers chr1-chr8 → **truncated** (last line = ENSG000001, chromosome missing)
@@ -53,7 +53,7 @@ pacf <- function(M) { m <- M[lower.tri(M)]; mean(m > 0.1 & m < 0.9) }
 norm_chr <- function(x) ifelse(grepl("^chr", x), x, paste0("chr", x))
 
 ## ---------------- 0. Read + Cover coverage check ----------------
-rule("0. Read copy number matrix and gene coverage coverage check")
+rule("0. Read the copy-number matrix and run the gene-coverage check")
 files <- list.files(CN_DIR, pattern = "[.]tsv$", full.names = TRUE)
 parts <- sub("[.]tsv$", "", basename(files))
 say("Number of files =", length(files))
@@ -116,7 +116,7 @@ say("Published CN cluster distribution (all 50 cases):",
           sep = "=", collapse = "  "))
 say("Labels of excluded samples:", paste(sprintf("%s=%s", c(trunc, setdiff(parts, c(part_pri, trunc))),
                                      pub_map[c(trunc, setdiff(parts, c(part_pri, trunc)))]), collapse = "  "))
-say("primary analysis n =", length(part_pri), "：", paste(names(table(pub_map[part_pri])),
+say("primary analysis n = ", length(part_pri), ": ", paste(names(table(pub_map[part_pri])),
                                                as.integer(table(pub_map[part_pri])), sep = "=", collapse = "  "))
 say("※ The original SARC CN cluster is marked {2, 3, 6}, and Pearson r is coded according to its numerical value (following the current manuscript convention)")
 
@@ -141,13 +141,13 @@ if (any(nf)) { keep <- rowSums(nf) == 0; say("Non-finite values (CN = 0, etc.) k
 L <- L - rowMeans(L)
 v <- apply(L, 1, var); o <- order(v, decreasing = TRUE); sel <- o[seq_len(min(TOPN, length(o)))]
 Xgene <- L[sel, , drop = FALSE]
-say("Feature A (gene level): top-", nrow(Xgene), "Highly variable genes (variance lower bound =", sprintf("%.4f", v[sel[length(sel)]]), "）")
+say("Feature A (gene level): top-", nrow(Xgene), " highly variable genes (variance lower bound = ", sprintf("%.4f", v[sel[length(sel)]]), ")")
 chrk <- norm_chr(chrom)
 ord_chr <- c(paste0("chr", 1:22), "chrX", "chrY")
 chrk <- factor(chrk, levels = ord_chr[ord_chr %in% unique(chrk)])
 Xchr <- do.call(rbind, lapply(levels(chrk), function(a) colMeans(L[chrk == a, , drop = FALSE])))
 rownames(Xchr) <- levels(chrk)
-say("Feature B (chromosome level):", nrow(Xchr), "The median gene CN of each chromosome (", paste(levels(chrk), collapse = ","), "）")
+say("Feature B (chromosome level): ", nrow(Xchr), " chromosomes, median gene CN (", paste(levels(chrk), collapse = ","), ")")
 
 ## ---------------- 4. Full k matrix ----------------
 rule("4. Consensus clustering (two features convention × k = 2..6)")
@@ -169,13 +169,13 @@ evalk <- function(res, k, cn) {
        cramv = cramv, chi_p = chp, ari = ari(clo, p))
 }
 run_set <- function(X, cn, tag) {
-  say("\n-- ", tag, "：", nrow(X), "Feature x", ncol(X), "sample")
+  say("\n-- ", tag, ": ", nrow(X), " features x ", ncol(X), " samples")
   res <- ConsensusClusterPlus(as.matrix(X), maxK = max(KSET), reps = 1000, pItem = 0.8, pFeature = 0.8,
                               clusterAlg = "hc", distance = "euclidean",
                               innerLinkage = "ward.D2", finalLinkage = "ward.D2",
                               seed = SEED, plot = NULL, verbose = FALSE)
   pacv <- sapply(KSET, function(k) pacf(res[[k]]$consensusMatrix)); names(pacv) <- paste0("k", KSET)
-  say("   PAC：", paste(sprintf("%s=%.4f", names(pacv), pacv), collapse = "  "))
+  say("   PAC: ", paste(sprintf("%s=%.4f", names(pacv), pacv), collapse = "  "))
   ev <- lapply(KSET, function(k) evalk(res, k, cn)); names(ev) <- paste0("k", KSET)
   for (k in KSET) {
     e <- ev[[paste0("k", k)]]

@@ -16,8 +16,8 @@ method:
   Interval: Percentile method with 1000 case resamples
 
 Data source:
-  data/results/02_feature_scores.csv     （Lipid_Metabolism_Score）
-  data/results/03_clinical_outcomes.csv  （OS_time / OS_status）
+  data/results/02_feature_scores.csv     (Lipid_Metabolism_Score)
+  data/results/03_clinical_outcomes.csv  (OS_time / OS_status)
   data/raw/TCGA_LPS_real_log2cpm.rds (PPARG/CD36 expression, log2CPM)
 """
 import os

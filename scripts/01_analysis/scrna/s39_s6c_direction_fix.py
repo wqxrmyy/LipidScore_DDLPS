@@ -8,7 +8,7 @@
 # DD = DDLPS-DD. WDLPS is an independent pure well-differentiated case and cannot be matched.
 # Input: _work/s6/{pseudobulk_sample,pseudobulk_sample_x_L2,pseudobulk_sample_x_bucket}.csv
 # Output: s39_s6c_direction.txt/s6/pair_wide_{sample,L2,bucket}.csv
-# ★ This paper is all descriptive interpretation, and the judgment belongs to Kitagawa decomposition in Step 7.
+# ★ Everything here is descriptive only; the formal call is left to the Kitagawa decomposition in Step 7.
 # =============================================================================
 import os
 import numpy as np
