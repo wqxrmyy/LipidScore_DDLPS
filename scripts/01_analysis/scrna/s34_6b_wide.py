@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""6B 出图数据：把 pathway_vs_score.csv 转成 通路 x 池 宽表（rho / P / q），供 P5 热图直接用。
-   避免 P5 再从长表二次聚合导致口径分叉。"""
+"""6B Plot data: Convert pathway_vs_score.csv into pathway x pool wide table (rho / P / q) for direct use by P5 heat map.
+   Prevent P5 from secondary aggregation from the long table causing convention bifurcation."""
 import csv, os
 
 W = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")
@@ -40,7 +40,7 @@ write("fig6b_wide_q_clean.csv", "q_tum", "%.3g", None)
 write("fig6b_wide_rho_full.csv", "rho_tum_FULL", "%.4f", None)
 write("fig6b_wide_rho_noPPARG.csv", "rho_tum_noPP", "%.4f", None)
 
-# 推荐子集（mTOR/PPAR/脂肪酸/炎症/关键对照）
+# Recommended subsets (mTOR/PPAR/fatty acids/inflammation/key controls)
 KEY = ("MTOR|PPAR|FATTY_ACID|UNSATURATED|ADIPOCYTO|INSULIN|OXIDATIVE|CHOLESTEROL|"
        "INFLAMMATORY|INTERFERON|COMPLEMENT|ALLOGRAFT|IL6_JAK|KRAS_SIGNALING_UP|TGF_BETA|"
        "TNFA_SIGNALING|ADIPOGENESIS|MYC_TARGETS|DNA_REPAIR|GLYCOLYSIS|PEROXISOME")
@@ -49,7 +49,7 @@ print("recommended subset:", len(sel), "of", len(paths))
 with open(os.path.join(FIG, "fig6b_recommended_pathways.txt"), "w", encoding="utf-8") as f:
     f.write("\n".join(sel) + "\n")
 
-# 自检：宽表行数
+# Self-test: Number of wide table rows
 for n in ("fig6b_wide_rho_clean.csv",):
     with open(os.path.join(FIG, n), "r", encoding="utf-8-sig", newline="") as f:
         rr = list(csv.reader(f))

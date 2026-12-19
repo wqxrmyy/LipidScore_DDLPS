@@ -1,12 +1,12 @@
 ## =============================================================================
-##  S34 · 6B v2：GSVA 通路活性（pseudobulk 口径）
+## S34 · 6B v2: GSVA pathway activity (pseudobulk convention)
 ##  ---------------------------------------------------------------------------
-##  起因：s33_6b.R 在 GSVA 阶段内存耗尽被杀（4418 x 36592 密化 >10 GB，无报错退出）
-##  解法（不降维）：改为 **样本级 pseudobulk** 后做 GSVA
-##        · 统计上更正确：36,592 细胞当独立样本是伪重复（同一患者的细胞不独立）
-##        · 方法未换：仍是 GSVA（kcdf=Gaussian, maxDiff=TRUE），仅输入由「细胞」改「患者」
-##        · 四口径沿用 6a 的细胞池定义；另报 A−PPARG 敏感性
-##  输出：_work/s34_6b_report.txt / fig6_data/pathway_pseudobulk.csv
+## Cause: s33_6b.R was killed due to memory exhaustion during GSVA stage (4418 x 36592 densification >10 GB, exited without error)
+## Solution (non-reducing): Change to **sample-level pseudobulk** and then do GSVA
+## · Statistically more correct: 36,592 cells when independent samples are pseudo-replicates (cells from the same patient are not independent)
+## · The method has not been changed: it is still GSVA (kcdf=Gaussian, maxDiff=TRUE), only the input is changed from "cell" to "patient"
+## · The four conventions continue to use the cell pool definition of 6a; separately report A-PPARG sensitivity analysis
+## Output: _work/s34_6b_report.txt/fig6_data/pathway_pseudobulk.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(Seurat); library(Matrix); library(GSVA); library(msigdbr) })
@@ -26,7 +26,7 @@ A("loaded: ", paste(dim(obj), collapse = " x "))
 A("meta cols: ", paste(colnames(md), collapse = ", "))
 A("")
 
-## ---- 通路集：Hallmark 50 + KEGG 主题 ----
+## ---- Pathway Set: Hallmark 50 + KEGG Theme ----
 h <- msigdbr(species = "Homo sapiens", collection = "H")
 k <- msigdbr(species = "Homo sapiens", collection = "C2", subcollection = "CP:KEGG_LEGACY")
 key <- grep("MTOR|PPAR|FATTY_ACID|OXIDATIVE|ADIPOCYTO|LIPID|INSULIN|GLYCOLYSIS", unique(k$gs_name), value = TRUE)
@@ -42,7 +42,7 @@ A("")
 
 expr <- GetAssayData(obj, assay = "RNA", layer = "data")[present, , drop = FALSE]
 
-## ---- 细胞池（沿用 6a 定义）----
+## ----Cell pool (follow the definition of 6a)----
 isT  <- md$L1 == "Tumor cells"
 pools <- list(
   tumor_all  = which(isT),
@@ -67,7 +67,7 @@ for (pn in names(pools)) {
 }
 A("")
 
-## ---- 每 pseudobulk 样本的肿瘤评分（表征该样本肿瘤细胞的评分水位）----
+## ----Tumor score of each pseudobulk sample (characterizing the score level of tumor cells in this sample)----
 scol <- if ("score_aucell" %in% colnames(md)) "score_aucell" else "score_ams"
 scol2 <- "score_noPPARG"
 A("score column: ", scol, " | sensitivity: ", scol2)
@@ -94,7 +94,7 @@ for (pn in names(pb_list)) {
     row.names = NULL)
 }
 
-## ---- 通路活性 vs 肿瘤评分（样本级相关）----
+## ----Pathway activity vs tumor score (sample-level correlation)----
 A("")
 A("===============================================================================")
 A("-- pathway activity vs tumor-cell score (sample level, per pool) --")

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""核对：S4 用的 Lipid_Metabolism_Score 是否等于 TCGA_Score.csv 的 Score"""
+"""Check: Whether the Lipid_Metabolism_Score used by S4 is equal to the Score of TCGA_Score.csv"""
 import os, csv, json
 import numpy as np
 from scipy import stats
@@ -38,12 +38,12 @@ if len(pairs) >= 5:
         'mean_LMS': round(float(a.mean()), 4), 'mean_Score': round(float(b.mean()), 4),
         'sd_LMS': round(float(a.std(ddof=1)), 4), 'sd_Score': round(float(b.std(ddof=1)), 4),
         'n_identical': int(np.sum(np.abs(a - b) < 1e-9))}
-    # 是否只是线性变换
+    # Is it just a linear transformation?
     slope, inter = np.polyfit(b, a, 1)
     rep['linear_fit_LMS_on_Score'] = {'slope': round(float(slope), 5), 'intercept': round(float(inter), 5),
                                       'r2': round(float(r_ ** 2), 6)}
 
-# 用 LMS 列算 Harrell C，看是否复现 0.6175
+# Use LMS to calculate Harrell C to see if 0.6175 is reproduced
 cl = {r['barcode']: r for r in
       csv.DictReader(open(os.path.join(RAW, 'TCGA_clinical_real.csv'), encoding='utf-8-sig'))}
 

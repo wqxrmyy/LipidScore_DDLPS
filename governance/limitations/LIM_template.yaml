@@ -1,12 +1,12 @@
-# 限制记录模板
-# 每个因数据限制无法完成的分析，都必须在此登记，禁止静默降级
+# Limitation record template
+# Every analysis that cannot be completed because of data limitations must be recorded here; silent downgrades are not allowed
 
 issue_id: LIM-001
 analysis_module: 04_score_projection
-issue: "SREBF1 在 scRNA-seq 中 dropout > 80%，无法可靠计算单细胞评分"
+issue: "SREBF1 has dropout > 80% in scRNA-seq and cannot be used to compute a reliable single-cell score"
 discovered_at: "YYYY-MM-DD"
-fallback: "将 SREBF1 从单细胞评分中移除，仅保留 FASN/ACLY/HMGCR/SCD/PPARG"
-impact: "评分可能低估 SREBF1 介导的转录调控贡献"
-cross_validation: "在 bulk 评分中保留 SREBF1，与单细胞评分做相关性比较"
-recommendation: "结论中显式说明该限制，不将单细胞评分等同于 bulk 评分"
+fallback: "Remove SREBF1 from the single-cell score; keep only FASN/ACLY/HMGCR/SCD/PPARG"
+impact: "The score may underestimate the transcriptional contribution mediated by SREBF1"
+cross_validation: "Keep SREBF1 in the bulk score and compare its correlation with the single-cell score"
+recommendation: "State this limitation explicitly in the conclusions; do not equate the single-cell score with the bulk score"
 status: "active"

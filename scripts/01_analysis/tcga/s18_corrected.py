@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""S18 修正：CD8A（被误用为 CD3E）与 FASN（被误用为 RPL31）的正确数值
-输出：s18_corrected.json / s18_corrected.txt
+"""S18 Correction: Correct values for CD8A (misused as CD3E) and FASN (misused as RPL31)
+Output: s18_corrected.json/s18_corrected.txt
 """
 import os, csv, json, math
 import numpy as np, pyreadr
@@ -9,9 +9,9 @@ from scipy import stats
 RAW = os.path.join(os.environ.get("LPS_DATA_ROOT", "."), "1", "data", "raw")
 RES = os.path.join(os.environ.get("LPS_DATA_ROOT", "."), "1", "data", "results")
 OUT = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")
-rep = {'note': 'S18：修正两处 Ensembl ID 错配后重算'}
+rep = {'note': 'S18: Correct two Ensembl ID mismatches and recalculate'}
 
-# ---------- 三套评分 ----------
+# ---------- Three sets of ratings ----------
 A = {r['Sample']: float(r['Score']) for r in
      csv.DictReader(open(os.path.join(RAW, 'TCGA_Score.csv'), encoding='utf-8-sig'))}
 C = {}
@@ -20,7 +20,7 @@ for r in csv.DictReader(open(os.path.join(RES, '02_feature_scores.csv'), encodin
     try: C[str(k).strip()] = float(r['Lipid_Metabolism_Score'])
     except Exception: pass
 
-# ---------- 临床 ----------
+# ----------Clinical ----------
 cl = list(csv.DictReader(open(os.path.join(RAW, 'TCGA_clinical_real.csv'), encoding='utf-8-sig')))
 print('clinical cols(cn-relevant):',
       [c for c in cl[0].keys() if 'pur' in c.lower() or 'grade' in c.lower()
@@ -41,14 +41,14 @@ def num(x):
         v = float(x); return None if math.isnan(v) else v
     except Exception: return None
 
-# ---------- 表达矩阵 ----------
+# ---------- Expression matrix ----------
 big = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
 big = big[list(big.keys())[0]]
 bidx = {str(k).split('.')[0]: str(k) for k in big.index}
 cols = set(str(c) for c in big.columns)
 
 IDS = {
-    # label            : (ensembl, 是否为本脚本认定的正确 ID)
+    # label: (ensembl, is it the correct ID identified by this script)
     'CD8A_correct': ('ENSG00000153563', True),
     'CD3E_mislabeled_as_CD8A': ('ENSG00000198851', False),
     'FASN_correct': ('ENSG00000169710', True),
@@ -111,9 +111,9 @@ for lab, v in vals.items():
     pstr = f"{pr['partial_r']} (P={pr['p']}, n={pr['n']})" if pr else 'n/a'
     print(f'{lab:<28}{ra:>10.4f}{pa:>11.2e}{rc:>10.4f}{pc:>11.2e}{pstr:>24}')
 
-# ---------- FASN(正确) 与 grade / 核分裂 ----------
+# ---------- FASN (correct) and grade / fission ----------
 print()
-print('--- FASN_correct 与 grade / 核分裂 ---')
+print('--- FASN_correct vs grade / mitotic count ---')
 gr, mi = [], []
 for s in samples:
     r0 = lookup(s) or {}

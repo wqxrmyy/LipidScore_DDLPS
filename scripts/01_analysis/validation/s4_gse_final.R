@@ -27,9 +27,9 @@ add <- function(scope, model, r, note = "") {
     note = I(note), stringsAsFactors = FALSE)
 }
 
-cat("=========== 1) GSE30929 各层 HR（原方向 High vs Low）===========\n")
+cat("=========== 1) GSE30929 HR by stratum (original direction High vs Low) ===========\n")
 subsets <- list(
-  "全队列 (Fig 7A)" = g,
+  "full cohort (Fig 7A)" = g,
   "DDLPS (Fig 7B)" = g[g$subtype == "dedifferentiated", ],
   "pleomorphic" = g[g$subtype == "pleomorphic", ],
   "well-differentiated" = g[g$subtype == "well-differentiated", ],
@@ -42,11 +42,11 @@ for (nm in names(subsets)) {
   co <- coxph(Surv(OS_time, OS_status) ~ grp, data = d)
   r <- hr_ci(co, "grpHigh")
   add(nm, "Cox: grp", r, sprintf("n=%d ev=%d", nrow(d), sum(d$OS_status)))
-  cat(sprintf("  %-22s HR=%.4f (%.3f-%.3f) P=%.5f | 倒数 %.3f (%s)\n",
+  cat(sprintf("  %-22s HR=%.4f (%.3f-%.3f) P=%.5f | reciprocal %.3f (%s)\n",
               nm, r[1], r[2], r[3], r[4], 1 / r[1], sprintf("%.2f-%.2f", 1 / r[3], 1 / r[2])))
 }
 
-cat("\n=========== 2) 多因素模型变体 ===========\n")
+cat("\n=========== 2) multivariate model variants ===========\n")
 for (nm in c("grp + subtype", "grp + grade", "score_z + subtype")) {
   f <- switch(nm,
     "grp + subtype" = Surv(OS_time, OS_status) ~ grp + subtype,
@@ -55,22 +55,22 @@ for (nm in c("grp + subtype", "grp + grade", "score_z + subtype")) {
   co <- coxph(f, data = g)
   term <- if (grepl("^grp", nm)) "grpHigh" else "s_z"
   r <- hr_ci(co, term)
-  add("全队列", nm, r, "手稿称 2.85(1.47-5.52) P=0.002")
-  cat(sprintf("  %-20s HR=%.4f (%.3f-%.3f) P=%.5f | 倒数 %.3f (%s)\n",
+  add("full cohort", nm, r, "manuscript reports 2.85 (1.47-5.52) P=0.002")
+  cat(sprintf("  %-20s HR=%.4f (%.3f-%.3f) P=%.5f | reciprocal %.3f (%s)\n",
               nm, r[1], r[2], r[3], r[4], 1 / r[1], sprintf("%.2f-%.2f", 1 / r[3], 1 / r[2])))
 }
 
-cat("\n=========== 3) 评分=组织学代理 的判别力 ===========\n")
+cat("\n=========== 3) discrimination of the score as a histology proxy ===========\n")
 a_dd <- as.numeric(auc(roc(as.integer(g$subtype == "dedifferentiated"), g$LipidScore, quiet = TRUE)))
 a_wd <- as.numeric(auc(roc(as.integer(g$subtype == "well-differentiated"), g$LipidScore, quiet = TRUE)))
 cat(sprintf("  AUC(score -> DDLPS) = %.3f\n  AUC(score -> WD)   = %.3f\n", a_dd, a_wd))
 tab <- table(g$ScoreGroup, g$subtype)
-cat("  High 组亚型构成:\n"); print(tab["High", ])
-cat("  Low  组亚型构成:\n"); print(tab["Low", ])
+cat("  High group subtype composition:\n"); print(tab["High", ])
+cat("  Low  group subtype composition:\n"); print(tab["Low", ])
 
 res <- do.call(rbind, rows)
 res$manuscript <- c("3.11 (1.64-5.88) P=0.00049", "0.52 (0.23-1.22) P=0.13",
                     "0.48 P=0.09", "-", "-", "-",
                     "2.85 (1.47-5.52) P=0.002", "-", "-")
 write.csv(res, file.path(OUT, "s4_gse30929_hrs.csv"), row.names = FALSE, fileEncoding = "UTF-8")
-cat("\n已写出 s4_gse30929_hrs.csv\nDONE\n")
+cat("\nwrote s4_gse30929_hrs.csv\nDONE\n")

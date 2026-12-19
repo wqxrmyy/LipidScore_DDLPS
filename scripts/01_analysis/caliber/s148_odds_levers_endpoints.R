@@ -1,9 +1,9 @@
-# s148 · 概率杠杆实测 —— TCGA-SARC DDLPS 多终点可用性探查
-# 目的：手稿现仅用 OS(n=50, ev=23)。本脚本核查同一批 50 例是否还有 DSS / RFS 可用，
-#       若有，则"换/加终点"为零新数据成本的杠杆，需实测其效应量后再判断值不值。
-# 口径：与 S4 一致 —— Harrell C 用风险约定（高分=高风险），survival::concordance(Surv ~ score)
-# 幂等：全部输出为覆盖写。
-# 日期：2026-09-25
+# s148 -- endpoint-availability exploration in TCGA-SARC DDLPS
+# Purpose: the manuscript uses OS only (n=50, ev=23). This script checks whether DSS / RFS are also available for the same 50 cases,
+#       and if so, whether adding an endpoint is a zero-new-data-cost lever; its effect size is measured before judging its value.
+# Convention: as in S4 -- Harrell C under the risk convention (high score = high risk), survival::concordance(Surv ~ score)
+# Idempotent: all outputs are overwritten.
+# Date: 2026-09-25
 
 suppressMessages(library(survival))
 
@@ -16,10 +16,10 @@ clin <- read.csv(file.path(base, "raw/TCGA_clinical_real.csv"),
 sc <- read.csv(file.path(base, "raw/TCGA_Score.csv"),
                fileEncoding = "UTF-8-BOM", check.names = FALSE)
 
-cat("== 载入 ==\n")
+cat("== load ==\n")
 cat("clin rows =", nrow(clin), " score rows =", nrow(sc), "\n\n")
 
-cat("== 候选终点列可用性（非空计数）==\n")
+cat("== candidate endpoint column availability (non-NA count) ==\n")
 cand <- c("barcode", "OS_time", "OS_status", "days_to_death", "days_to_last_follow_up",
           "paper_OS.days", "paper_OS.status", "paper_DSS.status",
           "paper_RFS.status", "paper_RFS.days",
@@ -35,23 +35,23 @@ for (c in cand) {
   cat(sprintf("%-44s nonNA=%3d  nuniq=%3d  eg=[%s]\n", c, ne, length(unique(v)), u))
 }
 
-cat("\n== 评分与临床的合并键检查 ==\n")
+cat("\n== merge-key check between score and clinical ==\n")
 cat("score Sample eg  :", head(sc$Sample, 2), "\n")
 cat("clin barcode eg  :", head(clin$barcode, 2), "\n")
 key_s <- substr(sc$Sample, 1, 12)
 key_c <- substr(clin$barcode, 1, 12)
-cat("score 唯一患者 =", length(unique(key_s)), " clin 唯一患者 =", length(unique(key_c)), "\n")
-cat("交集患者 =", length(intersect(key_s, key_c)), "\n")
-cat("clin 独有 =", length(setdiff(key_c, key_s)), "\n")
+cat("score unique patients =", length(unique(key_s)), " clin unique patients =", length(unique(key_c)), "\n")
+cat("intersection patients =", length(intersect(key_s, key_c)), "\n")
+cat("clinical-only =", length(setdiff(key_c, key_s)), "\n")
 
-cat("\n== OS 基线核对（应与手稿 ev=23, n=50 一致）==\n")
+cat("\n== OS baseline check (should match the manuscript: ev=23, n=50) ==\n")
 clin$key <- key_c
 sc$key <- key_s
 sc_agg <- aggregate(Score ~ key, data = sc, FUN = mean)
 m <- merge(clin, sc_agg, by = "key", all = FALSE)
 cat("merged n =", nrow(m), "\n")
 ok <- !is.na(m$OS_time) & !is.na(m$OS_status)
-cat("OS 可用 n =", sum(ok), " events =", sum(m$OS_status[ok] == 1), "\n")
+cat("OS available n =", sum(ok), " events =", sum(m$OS_status[ok] == 1), "\n")
 
 sink(file.path(outdir, "s148_probe.txt"))
 cat("clin rows =", nrow(clin), "score rows =", nrow(sc), "\n")

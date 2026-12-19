@@ -1,45 +1,45 @@
-# 01_analysis — 分析代码 / analysis code
+# 01_analysis — analysis code
 
-> 本目录是**公开发布集**，不是工作档案。v1.1.0 从归档的 141 个分析脚本中剔除了 41 个职责为写稿件/记忆/局限登记/图注的**溯源过程文件**（剔除清单见 `../SELECTION.json` 的 `dropped_analysis`）。v1.2.0 新增去卷积与图输入两支共 20 个脚本（`deconv/` 18 个、`fig_inputs/` 2 个）。
+> This directory is a **public release set**, not a working archive. v1.1.0 removed 41 provenance-only scripts (writers of the manuscript, memory, limitations register and figure captions) from the 141 archived analysis scripts; the exclusion list is `dropped_analysis` in `../SELECTION.json`. v1.2.0 adds the deconvolution and figure-input branches, 20 scripts in total (18 in `deconv/`, 2 in `fig_inputs/`).
 
-| 组 / group | 目录 | 脚本数 | 覆盖 |
+| Group | Directory | Scripts | Scope |
 |---|---|---:|---|
-| 单细胞 / scRNA-seq (GSE221493) | `scrna/` | 51 | 10x 矩阵 → QC/标准化 → UMAP → Harmony → L1/L2 注释 → 评分投影 → Kitagawa 分解 |
-| TCGA-SARC | `tcga/` | 31 | 拷贝数簇 / 表达 / 纯度 / 稳健性 → 评分修订与溯源 → Harrell C 与 bootstrap |
-| GSE 队列验证 / GSE cohort validation | `validation/` | 5 | GSE30929 / GSE21122 / GSE159659 的 HR、C-index 与方向核对 |
-| 数据获取 / Data acquisition | `fetch/` | 6 | GEO/TCGA 下载与解包、队列分层、文献交叉核对 |
-| 评分口径与终点 / Score caliber & endpoints | `caliber/` | 7 | 评分公式、Ensembl 校验、四终点（OS/DSS/RFS/NTE）、GSE30929 亚组复核 |
-| 去卷积与基准 / Deconvolution & benchmark | `deconv/` | 18 | GSE221493 参考构建 → MuSiC / BayesPrism / CIBERSORTx → 72 混合真值基准 → LOPO / 深度校正 / TCGA 闸门（v1.2.0 新增） |
-| 图件输入 / Figure-input tables | `fig_inputs/` | 2 | 逐样本表 `fig3_panel_scores.csv`、`fig4_12q_dosage.csv`（v1.2.0 新增） |
+| scRNA-seq (GSE221493) | `scrna/` | 51 | 10x matrix → QC/normalisation → UMAP → Harmony → L1/L2 annotation → score projection → Kitagawa decomposition |
+| TCGA-SARC | `tcga/` | 31 | copy-number clusters / expression / purity / robustness → score revision and provenance → Harrell C and bootstrap |
+| GSE cohort validation | `validation/` | 5 | HR, C-index and direction checks in GSE30929 / GSE21122 / GSE159659 |
+| Data acquisition | `fetch/` | 6 | GEO/TCGA download and unpacking, cohort stratification, literature cross-check |
+| Score definition and endpoints | `caliber/` | 7 | score formula, Ensembl check, four endpoints (OS/DSS/RFS/NTE), GSE30929 subgroup re-check |
+| Deconvolution and benchmark | `deconv/` | 18 | GSE221493 reference construction → MuSiC / BayesPrism / CIBERSORTx → 72-mixture ground-truth benchmark → LOPO / depth correction / TCGA gates (new in v1.2.0) |
+| Figure-input tables | `fig_inputs/` | 2 | per-sample tables `fig3_panel_scores.csv` and `fig4_12q_dosage.csv` (new in v1.2.0) |
 
-## 路径口径 / how paths work
+## How paths work
 
-脚本中的项目根不再写死为开发者机器上的绝对路径，而是运行时读取环境变量：
+Scripts no longer hard-code absolute paths of the developer machine; the project roots are read from environment variables at run time:
 
-| 变量 | 含义 | 未设置时 |
+| Variable | Meaning | Default when unset |
 |---|---|---|
-| `LPS_DATA_ROOT` | 项目数据根（`data/`、`results/` 所在） | `.` |
-| `LPS_WORK_ROOT` | 内部工作树（历史 `_work/`） | `.` |
-| `LPS_FIG_ROOT` | 出图工作根，对应 `scripts/02_figures/` | `.` |
-| `R_BIN_DIR` | R 可执行文件目录（少数脚本调用 `Rscript`） | `.` |
+| `LPS_DATA_ROOT` | project data root (where `data/` and `results/` live) | `.` |
+| `LPS_WORK_ROOT` | internal working tree (the historical `_work/`) | `.` |
+| `LPS_FIG_ROOT` | figure working root, corresponding to `scripts/02_figures/` | `.` |
+| `R_BIN_DIR` | directory of the R executable (the few scripts that call `Rscript`) | `.` |
 
 ```sh
 export LPS_DATA_ROOT=$PWD        # repo root also holds data/ after download
 export LPS_FIG_ROOT=$PWD/scripts/02_figures
 ```
 
-## 关键链 / chains reported in the manuscript
+## Chains reported in the manuscript
 
 ```
-单细胞  s39_s1_matrix_dl → s3_read10x → s3b1_qc_norm → s3b2_umap → s4_batch_harmony
+scRNA   s39_s1_matrix_dl → s3_read10x → s3b1_qc_norm → s3b2_umap → s4_batch_harmony
         → s5_keyclass → s6_score → s7_kitagawa → s9a_prep
 TCGA    d7_cncluster → d12_p4_robustness → d15*_score_revision
         → s22_harrell_A_baseline → s22b_delta_boot → s149_tcga_endpoints_analysis
-去卷积  deconv/s500_build_ref → s501/s502 (MuSiC) → s503 (BayesPrism)
-        → s504 (72 混合) → s506 / s507 / s512 (BayesPrism / NNLS / CIBERSORT)
+deconv  deconv/s500_build_ref → s501/s502 (MuSiC) → s503 (BayesPrism)
+        → s504 (72 mixtures) → s506 / s507 / s512 (BayesPrism / NNLS / CIBERSORT)
         → s508 → s509 → s514b → s514 → s514_summary → s514f2
-        → s513 → s514e ; 图输入 deconv 表: fig_inputs/s518 → fig3_panel_scores.csv,
+        → s513 → s514e ; figure-input deconvolution tables: fig_inputs/s518 → fig3_panel_scores.csv,
           fig_inputs/s519 → fig4_12q_dosage.csv
 ```
 
-> 与仓库既有模块的关系：`scripts/07_bulk_validation/` 是 GSE221492 的**双实现互证**模块（对应 2026-11 前的旧稿配对分析，不属现稿），`scripts/09_qc/` 断言稿件数值；本目录是产生图与表的分析代码。
+> Relation to the other modules: `scripts/07_bulk_validation/` is the two-implementation cross-check module for GSE221492 (the paired analysis of the 2026-11 manuscript; not part of the current paper), and `scripts/09_qc/` asserts the values printed in the manuscript. This directory is the analysis code that produces the figures and tables.

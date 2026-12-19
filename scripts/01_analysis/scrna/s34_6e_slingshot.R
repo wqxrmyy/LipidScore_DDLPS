@@ -1,18 +1,18 @@
 ## =============================================================================
-##  S34 · 6E：slingshot 拟时序 —— 肿瘤细胞内的「脂质身份」轨迹
+## S34 · 6E: slingshot pseudo-chronology - "lipid identity" trajectory in tumor cells
 ##  ---------------------------------------------------------------------------
-##  为什么不是 monocle3：monocle3 未安装（s34_6c_probe.txt）；slingshot 2.20 在位，
-##  且 D26 §三把 slingshot 列为备选首选（Bioc、轻）。口径差异须显式声明：
-##  slingshot = 簇水平 MST + 曲线拟合；monocle3 = 单细胞 DDRTree。二者都非「速率」模型。
-##  ★ 轨迹假设的争议（必须并列，不得择一）：
-##    V1（主）  : 肿瘤细胞全 6 个 L2 类，start = Adipo diff（脂肪样分化表型为高分化端）
-##    V2（敏感性）: 排除 Adipo diff（5 类），start = Hypoxia
-##    理由：Adipo diff 源注释 L1 = Tumor cells，但在非肿瘤组织同样高丰度
-##          （nl 15.48% / lipoma 16.12% / WDLPS 16.65%，仅 DD 塌缩至 3.20%，见 LIM-P3-015）
-##          → 它是否属肿瘤谱系本身存疑，故 V1/V2 并列。
-##  降维：主用已有 harmony 校正后的 UMAP（与 Fig5 同空间，可对照）；
-##        另算 1000-HVG 的 20 维 PCA 作敏感性（避免 2 维 UMAP 距离失真）。
-##  输出：s34_6e_report.txt / fig6_data/slingshot_*.csv
+## Why not monocle3: monocle3 is not installed (s34_6c_probe.txt); slingshot 2.20 is in place,
+## And D26 §Three slingshots are listed as first choices (Bioc, light). Convention differences must be explicitly declared:
+## slingshot = cluster-level MST + curve fitting; monocle3 = single-cell DDRTree. Neither is a "velocity" model.
+## ★ Controversy over the trajectory hypothesis (must be tied, cannot choose one):
+## V1 (main): Tumor cells are all 6 L2 types, start = Adipo diff (fat-like differentiation phenotype is the high differentiation end)
+## V2 (sensitivity analysis): exclude Adipo diff (category 5), start = Hypoxia
+## Reason: Adipo diff source annotation L1 = Tumor cells, but also highly abundant in non-tumor tissues
+## (nl 15.48% / lipoma 16.12% / WDLPS 16.65%, only DD collapsed to 3.20%, see LIM-P3-015)
+## → Whether it belongs to the tumor lineage itself is doubtful, so V1/V2 is tied.
+## Dimensionality reduction: Mainly use UMAP corrected by harmony (same space as Fig5, can be compared);
+## In addition, a 20-dimensional PCA of 1000-HVG is calculated for sensitivity analysis (to avoid 2-dimensional UMAP distance distortion).
+## Output: s34_6e_report.txt/fig6_data/slingshot_*.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({
@@ -20,7 +20,7 @@ suppressPackageStartupMessages({
   library(SingleCellExperiment); library(irlba)
 })
 future_ok <- requireNamespace("future", quietly = TRUE)
-if (future_ok) future::plan("sequential")   ## ★ Windows 下 multisession 会崩
+if (future_ok) future::plan("sequential")   ## ★ multisession will crash under Windows
 
 W <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work")
 FIG <- file.path(W, "p5_figures/fig6_data"); dir.create(FIG, showWarnings = FALSE)
@@ -57,7 +57,7 @@ coldf <- data.frame(
 A(sprintf("score_aucell in tumor: mean=%.4f sd=%.4f range=[%.3f, %.3f]",
           mean(coldf$score), sd(coldf$score), min(coldf$score), max(coldf$score)))
 
-## ---- 敏感性用的 20 维 PCA（1000 HVG，irlba 直接算，避免稠密化全矩阵）-----
+## ---- 20-dimensional PCA for sensitivity analysis (1000 HVG, irlba calculates directly to avoid densifying the full matrix) -----
 A("")
 A("-- 0. PCA (1000 HVG, 20 PCs) for sensitivity --")
 hv <- tryCatch({
@@ -77,7 +77,7 @@ if (!is.null(hv)) {
 if (exists("sub")) rm(sub)
 gc(verbose = FALSE)
 
-## ---- 通用：跑一个 slingshot 版本 -------------------------------------------
+## ---- General: Run a slingshot version ----------------------------------------------
 run_ss <- function(tag, keep_clus, start_clus, rd_mat, rd_name) {
   A("")
   A(paste0("=============== ", tag, " ==============="))
@@ -104,19 +104,19 @@ run_ss <- function(tag, keep_clus, start_clus, rd_mat, rd_name) {
   }
   A("-- pseudotime range per lineage --")
   P(apply(pt, 2, function(z) round(range(z, na.rm = TRUE), 3)))
-  ## ★ 沿轨迹的评分趋势（核心读数）
+  ## ★ Score trends along the trajectory (core readings)
   A("-- ★ score_aucell vs pseudotime (Spearman) --")
   for (l in seq_len(ncol(pt))) {
     ok <- is.finite(pt[, l])
     if (sum(ok) < 30) next
     ct <- suppressWarnings(cor.test(pt[ok, l], cd$score[ok], method = "spearman"))
-    ## 首/末五分位均值
+    ## Mean of top/bottom quintile
     q <- quantile(pt[ok, l], c(0.2, 0.8))
     m1 <- mean(cd$score[ok][pt[ok, l] <= q[1]]); m2 <- mean(cd$score[ok][pt[ok, l] >= q[2]])
     A(sprintf("   L%d : rho=%+.4f  P=%.3g  n=%d  | bottom20%%=%.4f  top20%%=%.4f  Δ=%+.4f",
               l, unname(ct$estimate), ct$p.value, sum(ok), m1, m2, m2 - m1))
   }
-  ## 组织分布（WD/sWD/DD）
+  ## Tissue distribution (WD/sWD/DD)
   A("-- tissue distribution along lineage (median pseudotime) --")
   for (l in seq_len(ncol(pt))) {
     ok <- is.finite(pt[, l]); if (sum(ok) < 30) next
@@ -124,7 +124,7 @@ run_ss <- function(tag, keep_clus, start_clus, rd_mat, rd_name) {
     nn <- table(cd$tissue[ok])
     A(sprintf("   L%d : %s", l, paste(sprintf("%s(med=%.2f,n=%d)", names(mm), mm, nn[names(mm)]), collapse = " | ")))
   }
-  ## 沿轨迹的六基因表达趋势
+  ## Six-gene expression trends along trajectories
   G <- intersect(c("SREBF1", "SCD", "HMGCR", "ACLY", "PPARG", "FASN", "CD36", "FABP4",
                    "ADIPOQ", "PLIN1", "LPL", "MKI67", "TOP2A"), rownames(obj))
   E <- as.matrix(GetAssayData(obj, assay = "RNA", layer = "data")[G, cells[ii], drop = FALSE])
@@ -141,19 +141,19 @@ run_ss <- function(tag, keep_clus, start_clus, rd_mat, rd_name) {
   list(sce = sce, pt = pt, cd = cd, tag = tag)
 }
 
-V1 <- run_ss("V1 全 6 类 start=Adipo diff", 
+V1 <- run_ss("V1 all 6 categories start=Adipo diff", 
              c("Adipo diff", "Invasion", "ECM remodeling", "Stemness", "Hypoxia", "Angiogenesis"),
              "Adipo diff", cbind(coldf$umap1, coldf$umap2), "UMAP")
-V2 <- run_ss("V2 去 Adipo diff (5 类) start=Hypoxia",
+V2 <- run_ss("V2 go to Adipo diff (category 5) start=Hypoxia",
              c("Invasion", "ECM remodeling", "Stemness", "Hypoxia", "Angiogenesis"),
              "Hypoxia", cbind(coldf$umap1, coldf$umap2), "UMAP")
 if (!is.null(pc)) {
-  run_ss("V3 敏感性：PCA20 空间，全 6 类 start=Adipo diff",
+  run_ss("V3 sensitivity analysis: PCA20 space, all 6 classes start=Adipo diff",
          c("Adipo diff", "Invasion", "ECM remodeling", "Stemness", "Hypoxia", "Angiogenesis"),
          "Adipo diff", pc$x, "PCA")
 }
 
-## ---- 导出 pseudotime 供 P5 出图 -------------------------------------------
+## ---- Export pseudotime for P5 to publish pictures ----------------------------------------------
 if (!is.null(V1)) {
   pt1 <- V1$pt
   out <- data.frame(cell = rownames(V1$cd), clus = V1$cd$clus, tissue = V1$cd$tissue,

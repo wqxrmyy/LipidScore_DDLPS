@@ -1,40 +1,40 @@
 # -*- coding: utf-8 -*-
-"""D15 · 评分改版是否值得？—— 多变体 × 多终点的对照实验
+"""D15 · Is the scoring revamp worth it? ——Multiple variants × multi-endpoint controlled experiments
 
-变体（全部按「跨样本 z 分 → 取均值」的同一原式）：
-  orig6         : SREBF1 SCD HMGCR ACLY PPARG FASN   （现行评分）
-  v5_nofasn     : 去 FASN
-  v4_core       : 去 FASN + SREBF1        （SCD HMGCR ACLY PPARG）
+Variations (all based on the same original formula of "z-score across samples → average"):
+  orig6: SREBF1 SCD HMGCR ACLY PPARG FASN (current score)
+  v5_nofasn : Go to FASN
+  v4_core: GO FASN + SREBF1 (SCD HMGCR ACLY PPARG)
   v3_hmgaclyscd : SCD HMGCR ACLY
-  v_scd1        : SCD 单基因
-  v_cd36        : CD36 单基因              （跨队列唯一复现的关联）
-  v_pparg_cd36  : PPARG + CD36             （卡 C 的靶轴）
+  v_scd1: SCD single gene
+  v_cd36 : CD36 single gene (uniquely recurring association across cohorts)
+  v_pparg_cd36: PPARG + CD36 (target axis for Card C)
 
-终点：
+end:
   TCGA（DDLPS-only, n=50）
-   T1 r(score, CN 簇) 原始
-   T2 r(score, CN 簇) 控制纯度                     ← 卡 D 主指标
-   T3 r(score, CN 簇) 控制 纯度+grade+核分裂        ← 卡 D 全控指标
-   T4 评分 vs FNCLCC grade（斯皮尔曼）              ← 「增殖读数」风险
-   T5 评分 vs 核分裂率
-   T6 Cox OS HR / SD（未校正）
-   T7 Cox OS HR / SD（校正 grade+核分裂）
-   T8 Harrell C（未校正）
-   T9 评分 vs CD36 表达
+   T1 r(score, CN cluster) original
+   T2 r(score, CN cluster) control purity ← Card D main indicator
+   T3 r(score, CN cluster) control purity+grade+mitosis ← Card D full control index
+   T4 score vs FNCLCC grade (Spearman) ← "Proliferation reading" risk
+   T5 score vs mitotic rate
+   T6 Cox OS HR/SD (uncorrected)
+   T7 Cox OS HR/SD (corrected for grade+mitoses)
+   T8 Harrell C (uncorrected)
+   T9 score vs CD36 expression
 
-  GSE221492（bulk LPS atlas, 53 样本；DD=17, WD=17, 严格配对 8 对）
-   G1 评分对 DDLPS_DD vs DDLPS_WD 的 AUC           ← 现行 0.2491（反向！）
-   G2 配对 8 对的均值差 / 负号数 / Wilcoxon p
-   G3 评分 vs MDM2（A′，现行 ρ=+0.121 NS）
-   G4 评分 vs CD36                                （现行 ρ=+0.509）
-   G5 评分 vs CD8A                                （现行 ρ=+0.056 NS）
+  GSE221492 (bulk LPS atlas, 53 samples; DD=17, WD=17, strictly paired 8 pairs)
+   G1 score AUC for DDLPS_DD vs DDLPS_WD ← Current 0.2491 (reverse!)
+   G2 pairing Mean difference of 8 pairs / number of negative signs / Wilcoxon p
+   G3 score vs MDM2 (A′, current ρ=+0.121 NS)
+   G4 score vs CD36 (current ρ=+0.509)
+   G5 score vs CD8A (current ρ=+0.056 NS)
 
-裁决口径（预先声明，避免事后挑指标）：
-  改版「值得」须至少满足其一 ——
-    (a) G1 的 AUC 由 <0.5 翻转为 >0.5（修好跨队列方向矛盾）；
-    (b) T3 相对 orig6 提升 ≥ 25%（卡 D 主指标实质性增强）；
-    (c) T8 Harrell C 提升 ≥ 0.03（判别度实质性增强）。
-  全部不满足 → 不改版（结论：性价比不足）。
+Decision rule (declared in advance to avoid picking indicators afterwards):
+  For a revision to be "worthy", it must satisfy at least one of the following—
+    (a) The AUC of G1 is flipped from <0.5 to >0.5 (fixing the cross-cohort direction contradiction);
+    (b) T3 is improved ≥ 25% relative to orig6 (the main indicator of Card D is substantially enhanced);
+    (c) T8 Harrell C improvement ≥ 0.03 (substantial enhancement in discrimination).
+  Not satisfied with all → No revision (Conclusion: Insufficient cost performance).
 """
 import os, gzip, csv, json, math
 import numpy as np, pyreadr
@@ -60,7 +60,7 @@ VARIANTS = {
 rep = {'variants': {k: v for k, v in VARIANTS.items()}}
 
 
-# ============================ 工具 ============================
+# ============================ Tools ============================
 def _f(v):
     out = []
     for x in v:
@@ -134,7 +134,7 @@ score_csv = {r['Sample']: float(r['Score']) for r in
 cli = {r['barcode']: r for r in
        csv.DictReader(open(os.path.join(RAW, 'TCGA_clinical_real.csv'), encoding='utf-8-sig'))}
 
-# --- 表达矩阵 ---
+# ---Expression matrix ---
 g6 = pyreadr.read_r(os.path.join(RAW, 'TCGA_6genes_expr.rds'))
 g6 = g6[list(g6.keys())[0]]
 cols6 = [str(c) for c in g6.columns]
@@ -156,7 +156,7 @@ for g, e in ENS.items():
     T[g] = d
 rep['tcga_genes_loaded'] = sorted(T.keys())
 
-# 现行评分（TCGA_Score.csv）与由大矩阵重算的 orig6 是否一致
+# Is the current score (TCGA_Score.csv) consistent with orig6 recalculated from the large matrix?
 samples = [c for c in cols6 if c in score_csv and c in cli]
 cur = _f([score_csv[s] for s in samples])
 
@@ -179,7 +179,7 @@ rep['tcga_recompute_check'] = {
     'max_abs_diff': round(float(np.max(np.abs(recomputed_orig[mm] - cur[mm]))), 6),
     'verdict': 'OK' if rr > 0.999 else 'MISMATCH'}
 
-# --- TCGA 临床工作台 ---
+# --- TCGA Clinical Workbench ---
 work = []
 for i, s in enumerate(samples):
     r0 = cli[s]
@@ -254,7 +254,7 @@ try:
 except Exception as e:
     rep['cox_error'] = repr(e)[:300]
 
-# 分基因在 TCGA 内与 grade / 核分裂 / CN 簇的关系（诊断用）
+# The relationship between subgenes and grade/mitosis/CN clusters within TCGA (for diagnostic purposes)
 gene_diag = {}
 for g, d in T.items():
     xs = [w['sample'] for w in work if w['sample'] in d]
@@ -337,7 +337,7 @@ rep['GSE221492'] = G
 rep['GSE221492_label_counts'] = {k: int((lab == k).sum()) for k in sorted(set(lab))}
 rep['GSE221492_strict_pairs'] = len(strict)
 
-# ============================ 裁决 ============================
+# ============================ Decision ============================
 base = 'orig6'
 verdict = {}
 b_T3 = TCGA[base]['T3_partial_CN_purity_grade_mitotic']

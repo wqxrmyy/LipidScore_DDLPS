@@ -1,14 +1,14 @@
 # =============================================================================
-#  DDLPS 重构 · 单细胞 #39  Step 6c：§7 描述性方向判读（标签笔误修正重算）
+# DDLPS reconstruction · Single cell #39 Step 6c: §7 Descriptive direction interpretation (label typo correction and recalculation)
 #  ---------------------------------------------------------------------------
-#  背景：s39_s6_score.R 原 §7 把配对 WD 的组织标签写成 "WDLPS"（笔误），
-#        真实标签为 "DDLPS-WD" → WD 侧全取不到 → §7 输出全 NA。
-#        该 bug 仅影响 §7，不影响 §2–§6 的评分与 pseudobulk 产物（均全样本聚合）。
-#  修正：口径对齐 Step 3/Step 4 —— 配对 WD = DDLPS-WD（肿瘤内高分化成分），
-#        DD = DDLPS-DD。WDLPS 为独立纯高分化病例，不入配对。
-#  输入：_work/s6/{pseudobulk_sample,pseudobulk_sample_x_L2,pseudobulk_sample_x_bucket}.csv
-#  输出：s39_s6c_direction.txt / s6/pair_wide_{sample,L2,bucket}.csv
-#  ★ 本文件全部为描述性判读，判决权归 Step 7 的 Kitagawa 分解。
+# Background: s39_s6_score.R Original §7 wrote the tissue label of paired WD as "WDLPS" (clerical error),
+# The real label is "DDLPS-WD" → All WD side cannot be obtained → §7 Outputs all NA.
+# This bug only affects §7 and does not affect the scoring and pseudobulk products (uniform sample aggregation) of §2–§6.
+# Correction: Convention alignment Step 3/Step 4 - Paired WD = DDLPS-WD (highly differentiated component within the tumor),
+# DD = DDLPS-DD. WDLPS is an independent pure well-differentiated case and cannot be matched.
+# Input: _work/s6/{pseudobulk_sample,pseudobulk_sample_x_L2,pseudobulk_sample_x_bucket}.csv
+# Output: s39_s6c_direction.txt/s6/pair_wide_{sample,L2,bucket}.csv
+# ★ This paper is all descriptive interpretation, and the judgment belongs to Kitagawa decomposition in Step 7.
 # =============================================================================
 import os
 import numpy as np
@@ -37,14 +37,14 @@ def split_sample(s):
 
 
 A("=" * 79)
-A("Step 6c  §7 描述性方向判读 —— 标签笔误修正重算")
+A("Step 6c §7 Descriptive direction interpretation - label typo correction and recalculation")
 A("=" * 79)
 A("")
-A("原 §7 失效原因：WD_T 误写为 'WDLPS'（独立纯高分化病例标签）")
-A("真实配对标签：WD = 'DDLPS-WD'（DDLPS 肿瘤内高分化成分）｜DD = 'DDLPS-DD'")
+A("Reason for failure of original §7: WD_T was mistakenly written as 'WDLPS' (independent pure high-differentiation case label)")
+A("True pairing label: WD = 'DDLPS-WD' (DDLPS well-differentiated component in tumor) | DD = 'DDLPS-DD'")
 A("")
 
-# ---------------------------------------------------------------- 载入
+# ------------------------------------------------------------------ Loading
 pb_all = pd.read_csv(os.path.join(OUT, "pseudobulk_sample.csv"))
 pb_l2 = pd.read_csv(os.path.join(OUT, "pseudobulk_sample_x_L2.csv"))
 pb_bk = pd.read_csv(os.path.join(OUT, "pseudobulk_sample_x_bucket.csv"))
@@ -54,26 +54,26 @@ for df in (pb_all, pb_l2, pb_bk):
         df["patient"] = [split_sample(s)[0] for s in df["sample"]]
         df["tissue"] = [split_sample(s)[1] for s in df["sample"]]
 
-A("-- [0] 样本清单核对 --")
-A(f"pseudobulk 样本数 = {pb_all['sample'].nunique()}（应 31）")
-A(f"tissue 取值：{sorted(pb_all['tissue'].unique())}")
+A("-- [0] Sample list check --")
+A(f"pseudobulk number of samples = {pb_all['sample'].nunique()} (should be 31)")
+A(f"tissue value: {sorted(pb_all['tissue'].unique())}")
 A("")
 chk = pb_all[pb_all.patient.isin(PAIR) & pb_all.tissue.isin([WD_T, DD_T])]
 cnt = chk.groupby("patient")["tissue"].apply(lambda s: tuple(sorted(s)))
-A("-- [1] 配对完整性（liveness check）--")
+A("-- [1] Pairing integrity (completeness check) --")
 ok = 0
 for p in PAIR:
     got = cnt.get(p, ())
     full = (WD_T in got) and (DD_T in got)
     ok += full
     A(f"  {p:>4}  WD={'✔' if WD_T in got else '✘'}  DD={'✔' if DD_T in got else '✘'}"
-      f"   {'齐全' if full else '★缺失'}")
-A(f"完整配对：{ok} / {len(PAIR)}")
+      f"{'complete' if full else '★missing'}")
+A(f"complete pairs: {ok} / {len(PAIR)}")
 A("")
 
-# ---------------------------------------------------------------- (a) 样本级
+# -------------------------------------------------------------------------- (a) Sample level
 A("=" * 79)
-A("-- [2] (a) 样本级（全体细胞）评分 WD → DD —— 配对 7 例 --")
+A("-- [2] (a) Sample-level (whole cell) score WD → DD —— Paired 7 cases --")
 A("=" * 79)
 
 
@@ -96,13 +96,13 @@ def paired_table(df, value_col, tag):
             A(f"{r['patient']:>5} {r['WD']:>12.4f} {r['DD']:>12.4f} {r['DD_minus_WD']:>12.4f}")
         dd = t["DD_minus_WD"].dropna()
         nneg = int((dd < 0).sum())
-        A(f"DD < WD 的配对: {nneg} / {len(dd)}")
+        A(f"paired DD < WD: {nneg} / {len(dd)}")
         if len(dd) >= 5:
             try:
                 _, wp = stats.wilcoxon(t["DD"].to_numpy(), t["WD"].to_numpy())
             except Exception:
                 wp = np.nan
-            A(f"配对 Wilcoxon（描述性，非判决）: p = {wp:.4f}")
+            A(f"Paired Wilcoxon (descriptive, non-judgmental): p = {wp:.4f}")
         A("")
     return t
 
@@ -110,9 +110,9 @@ def paired_table(df, value_col, tag):
 t_ams = paired_table(pb_all, "mean_score_ams", "AddModuleScore")
 t_auc = paired_table(pb_all, "mean_score_aucell", "AUCell")
 
-# ---------------------------------------------------------------- (b) 桶级
+# ---------------------------------------------------------------- (b) Bucket level
 A("=" * 79)
-A("-- [3] (b) 谱系桶级评分（配对）--")
+A("-- [3] (b) Pedigree bucket-level scoring (paired) --")
 A("=" * 79)
 A(f"{'bucket':<10} {'WD':>12} {'DD':>12} {'DD-WD':>12}   {'nWD':>4} {'nDD':>4}")
 buckets = ["Adipose", "Tumor", "Immune", "Stroma"]
@@ -143,7 +143,7 @@ A("")
 
 # ---------------------------------------------------------------- (c) Adipo diff
 A("=" * 79)
-A("-- [4] (c) 关键类 Adipo diff（样本级，配对 7 例）--")
+A("-- [4] (c) Key class Adipo diff (sample level, paired 7 cases) --")
 A("=" * 79)
 
 
@@ -175,7 +175,7 @@ for cls in ["Adipo diff", "Normal adipocytes", "Invasion", "ECM remodeling"]:
     A(f"DD < WD: {int((dd < 0).sum())} / {len(dd)}")
     A("")
 
-# 汇总宽表落盘
+# Summary wide table write output
 l2_all = pd.concat([l2_paired(pb_l2, "mean_score_ams", c)
                     for c in sorted(pb_l2.L2.unique())])
 l2_all.to_csv(os.path.join(OUT, "pair_wide_L2.csv"), index=False, encoding="utf-8-sig")
@@ -183,10 +183,10 @@ l2_all.to_csv(os.path.join(OUT, "pair_wide_L2.csv"), index=False, encoding="utf-
 t_ams.to_csv(os.path.join(OUT, "pair_wide_sample.csv"), index=False, encoding="utf-8-sig")
 
 A("=" * 79)
-A("-- [5] 落盘 --")
+A("-- [5] write output --")
 A("=" * 79)
 A("pair_wide_sample.csv / pair_wide_L2.csv / pair_wide_bucket.csv  →  _work/s6/")
-A("★ 以上均为描述性判读；组成 vs 状态的判决归 Step 7 Kitagawa 分解。")
+A("★ The above are all descriptive interpretations; the judgment of composition vs status belongs to Step 7 Kitagawa decomposition.")
 A("")
 A("=" * 79)
 A("DONE_STEP6C")

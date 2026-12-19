@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""S18 关键补充：定义评分 A 的 6 基因矩阵，其 'FASN' 行到底是真 FASN 还是 RPL31？
-   并解释 CD3E/CD8A 原始相关的 n 差异。
+"""S18 Key addition: Define the 6-gene matrix with score A, is its 'FASN' row true FASN or RPL31?
+   and explain the n differences in CD3E/CD8A raw correlations.
 """
 import os, csv, json, math
 import numpy as np, pyreadr
@@ -10,14 +10,14 @@ RAW = os.path.join(os.environ.get("LPS_DATA_ROOT", "."), "1", "data", "raw")
 OUT = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")
 rep = {}
 
-# 6 基因矩阵（定义评分 A 的矩阵）
+# 6 gene matrix (matrix defining score A)
 m6 = pyreadr.read_r(os.path.join(RAW, 'TCGA_6genes_expr.rds'))
 m6 = m6[list(m6.keys())[0]]
 print('=== TCGA_6genes_expr.rds ===')
 print('shape', m6.shape, '| index:', list(m6.index))
 print('cols[:3]', list(m6.columns)[:3])
 
-# 全转录组 log2CPM
+# Whole transcriptome log2CPM
 big = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
 big = big[list(big.keys())[0]]
 bidx = {str(k).split('.')[0]: str(k) for k in big.index}
@@ -46,9 +46,9 @@ for row in m6.index:
     verdict = 'FASN ✔' if (isinstance(f, float) and f > 0.99) else ('RPL31 ✘' if (isinstance(rl, float) and rl > 0.99) else '?')
     print(f'{str(row):<10}{str(f):>20}{str(rl):>14}{verdict:>22}')
 
-# CD3E / CD8A 的 n 差异
+# n differences for CD3E/CD8A
 print()
-print('=== CD8A(正确) vs CD3E(被误标) 的 n 分解 ===')
+print('=== n breakdown of CD8A (correct) vs CD3E (mislabeled) ===')
 A = {r['Sample']: float(r['Score']) for r in
      csv.DictReader(open(os.path.join(RAW, 'TCGA_Score.csv'), encoding='utf-8-sig'))}
 cl = list(csv.DictReader(open(os.path.join(RAW, 'TCGA_clinical_real.csv'), encoding='utf-8-sig')))
@@ -77,7 +77,7 @@ for lab, e in (('CD8A', 'ENSG00000153563'), ('CD3E', 'ENSG00000198851')):
     r44, p44 = stats.pearsonr(v[m], a[m])
     rep[f'{lab}_n50'] = {'r': round(float(r50), 4), 'p': round(float(p50), 6), 'n': 50}
     rep[f'{lab}_n44'] = {'r': round(float(r44), 4), 'p': round(float(p44), 6), 'n': int(m.sum())}
-    print(f'  {lab}: n=50 r={r50:.4f} P={p50:.6f} | n=44(有纯度) r={r44:.4f} P={p44:.6f}')
+    print(f'{lab}: n=50 r={r50:.4f} P={p50:.6f} | n=44 (with purity) r={r44:.4f} P={p44:.6f}')
 
 json.dump(rep, open(os.path.join(OUT, 's18_matrix_check.json'), 'w', encoding='utf-8'),
           ensure_ascii=False, indent=2)

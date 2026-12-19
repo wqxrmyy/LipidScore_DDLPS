@@ -39,9 +39,9 @@ sym <- b$SYMBOL
 bk  <- t(as.matrix(b[, -c(1, 2)])); colnames(bk) <- sym
 bk[!is.finite(bk)] <- 0
 bk <- bk[, colSums(bk) > 0, drop = FALSE]
-# bk is samples x genes: 每个样本除以其自身列和（以前误用 colSums(bk)，
-# 那是『每个基因跨样本』的和，会把 CPM 归一到每个基因行和为 1e6）
-cpm_bulk <- bk / rowSums(bk) * 1e6            # samples x genes, 每行和为 1e6
+# bk is samples x genes: each sample is divided by its own row sum (colSums(bk) was
+# mistakenly used earlier; it sums each gene across samples and would normalise every gene row to 1e6)
+cpm_bulk <- bk / rowSums(bk) * 1e6            # samples x genes, each row sums to 1e6
 
 # ---- signature: mean per-cell CPM within each label -----------------------
 cnt <- counts(sce)

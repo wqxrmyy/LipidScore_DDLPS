@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""反推并验证评分公式：以 TCGA_6genes_expr.rds 复现 TCGA_Score.csv"""
+"""Reverse-engineer and validate the score formula: reproduce TCGA_Score.csv from TCGA_6genes_expr.rds"""
 import os, csv, json, math
 import numpy as np, pyreadr
 from scipy import stats
@@ -38,12 +38,12 @@ for k, v in cands.items():
     out[k] = {'pearson_vs_TCGA_Score': round(float(r), 5), 'max_abs_diff_from_unit': round(float(np.max(np.abs(v[ok] - y[ok]))), 4)}
 rep['candidate_formulas'] = out
 
-# 最佳候选的尺度关系
+# scale relationship of the best candidate
 best = cands['mean_z_all6']
 ratio = y[ok] / best[ok]
 rep['ratio_Score_over_meanZ'] = {'mean': round(float(np.mean(ratio)), 5), 'sd': round(float(np.std(ratio, ddof=1)), 5),
                                  'min': round(float(np.min(ratio)), 5), 'max': round(float(np.max(ratio)), 5)}
-# 线性回归 y = a + b*z
+# linear regression y = a + b*z
 b, a = np.polyfit(best[ok], y[ok], 1)
 rep['linear_fit'] = {'slope': round(float(b), 5), 'intercept': round(float(a), 5),
                      'r2': round(float(stats.pearsonr(best[ok], y[ok])[0] ** 2), 6)}

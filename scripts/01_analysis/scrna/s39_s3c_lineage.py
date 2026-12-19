@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""细胞谱系构成梳理：L1/L2/L3 全谱 + 组织分布 + 7 对配对的 WD vs DD 组成对比。
-用途：为 Step 5（细胞类型定义）与 Step 7（Kitagawa 分解选层）提供事实基础。"""
+"""Cell lineage composition sorting: L1/L2/L3 full spectrum + tissue distribution + 7 pairs of paired WD vs DD composition comparison.
+Purpose: Provide a factual basis for Step 5 (Cell Type Definition) and Step 7 (Kitagawa Decomposition Layer Selection)."""
 import os, gzip, json
 from collections import defaultdict, Counter
 
@@ -22,16 +22,16 @@ def A(s):
     log.append(s); print(s, flush=True)
 
 n = len(rows)
-A('细胞总数 %d' % n)
+A('Total number of cells %d' % n)
 
 ORDER = ['nl', 'lipoma', 'WDLPS', 'DDLPS-WD', 'DDLPS-sWD', 'DDLPS-DD', 'DDLPS-DDK']
 tissues = [t for t in ORDER if any(r[2] == t for r in rows)]
 tissues += [t for t in sorted({r[2] for r in rows}) if t not in tissues]
 
-# ---------- 1. L1 全谱 × 组织 ----------
+# ---------- 1. L1 full spectrum × tissue ----------
 A('')
 A('=' * 100)
-A('1. L1 谱系大类 × 组织（细胞数 / 该组织内行百分比 %）')
+A('1. L1 lineage class x tissue (cell counts / within-tissue row percentage %)')
 A('=' * 100)
 l1s = sorted({r[4] for r in rows}, key=lambda x: -sum(1 for r in rows if r[4] == x))
 hdr = '%-24s %8s' % ('L1 lineage', 'total')
@@ -51,20 +51,20 @@ for t in tissues:
     line += ' %12d' % sum(1 for r in rows if r[2] == t)
 A(line)
 
-# ---------- 2. L2 类别 ----------
+# ---------- 2. L2 Category ----------
 A('')
 A('=' * 100)
-A('2. L2 中间类（%d 类）' % len({r[5] for r in rows}))
+A('2. L2 intermediate class (%d class)' % len({r[5] for r in rows}))
 A('=' * 100)
 l2c = Counter(r[5] for r in rows)
 for k, v in l2c.most_common():
     l1 = next(r[4] for r in rows if r[5] == k)
     A('  %-34s %7d   [%s]' % (k, v, l1))
 
-# ---------- 3. L3 类别 ----------
+# ---------- 3. L3 Category ----------
 A('')
 A('=' * 100)
-A('3. L3 精细类（%d 类）' % len({r[6] for r in rows}))
+A('3. L3 fine class (%d class)' % len({r[6] for r in rows}))
 A('=' * 100)
 l3c = Counter(r[6] for r in rows)
 for k, v in l3c.most_common():
@@ -72,11 +72,11 @@ for k, v in l3c.most_common():
     l1 = next(r[4] for r in rows if r[6] == k)
     A('  %-34s %7d   [%s > %s]' % (k, v, l1, l2))
 
-# ---------- 4. 7 对配对：L1 组成 WD vs DD ----------
+# ---------- 4. 7 pairs: L1 makes up WD vs DD ----------
 PAIRS = ['P1', 'P4', 'P7', 'P10', 'P14', 'P15', 'P16']
 A('')
 A('=' * 100)
-A('4. ★ 严格配对 7 例：L1 组成 WD vs DD（组织内 %）')
+A('4. ★ Strict matching 7 cases: L1 composition WD vs DD (within tissue %)')
 A('=' * 100)
 A('%-24s' % 'L1 lineage' + ''.join(' %14s' % p for p in PAIRS))
 comp = {}
@@ -94,18 +94,18 @@ for l1 in l1s:
     A(line)
 
 A('')
-A('  （格式 WD>DD；粗看哪些谱系在去分化时扩张/收缩）')
+A('  (format WD>DD; quick view of which lineages expand/contract on dedifferentiation)')
 A('')
-A('  逐谱系方向汇总（WD→DD）：')
+A('Summary by lineage direction (WD→DD):')
 for l1 in l1s:
     ds = [comp[(p, l1)][1] - comp[(p, l1)][0] for p in PAIRS]
     up = sum(1 for d in ds if d > 0)
-    A('    %-24s DD 高于 WD 的患者数 %d/7   Δ中位 %+6.2f 个百分点' % (l1, up, sorted(ds)[3]))
+    A('    %-24s patients with DD > WD: %d/7   median Δ %+6.2f pp' % (l1, up, sorted(ds)[3]))
 
-# ---------- 5. 脂肪谱系相关类的去向 ----------
+# ---------- 5. The destination of fat spectrum related classes ----------
 A('')
 A('=' * 100)
-A('5. 脂肪谱系 / 肿瘤类相关的 L2、L3 分布')
+A('5. Fat lineage / tumor-class related L2, L3 distributions')
 A('=' * 100)
 KEY_L2 = [k for k in l2c if any(s in k for s in ('Adipo', 'Tumor', 'Stem', 'Invasion', 'ECM', 'Hypox', 'Angio', 'Cycling'))]
 for k in sorted(KEY_L2, key=lambda x: -l2c[x]):

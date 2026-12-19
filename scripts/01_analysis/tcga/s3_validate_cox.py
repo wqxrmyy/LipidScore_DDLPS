@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""校验自实现 Cox（Breslow+Newton）与 lifelines 的一致性。"""
+"""Verify the consistency of self-implemented Cox (Breslow+Newton) and lifelines."""
 import sys, os
 sys.path.insert(0, os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work"))
 import numpy as np, pandas as pd
@@ -13,12 +13,12 @@ Xz = ((df["X"] - df["X"].mean()) / df["X"].std(ddof=1)).values
 PP = ((df["PPARG"] - df["PPARG"].mean()) / df["PPARG"].std(ddof=1)).values
 
 configs = {
-    "单变量 X": Xz[:, None],
-    "单变量 PPARG": PP[:, None],
+    "Single variable": Xz[:, None],
+    "Univariate PPARG": PP[:, None],
     "X + PPARG": np.column_stack([Xz, PP]),
 }
 
-print("%-14s %-28s %-28s" % ("模型", "自实现 beta (se)", "lifelines beta (se)"))
+print("%-14s %-28s %-28s" % ("Model", "self-implementing beta (se)", "lifelines beta (se)"))
 for name, X in configs.items():
     b, se, ll, ok = cox_fit(X, t, d)
     lf = pd.DataFrame(X, columns=["v%d" % i for i in range(X.shape[1])])

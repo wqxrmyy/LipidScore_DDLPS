@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""S18 补充二：用【正确】FASN 重做 d15e 的 C-identity 判定
-   问题：C 是否等于"6 基因跨样本 z 分均值"？
+"""S18 Supplement 2: Use [correct] FASN to redo the C-identity determination of d15e
+   Question: Is C equal to "mean z-score across 6 genes"?
 """
 import os, csv, json
 import numpy as np, pyreadr
@@ -26,7 +26,7 @@ bidx = {str(k).split('.')[0]: str(k) for k in big.index}
 GENES = ['SREBF1', 'SCD', 'HMGCR', 'ACLY', 'PPARG', 'FASN']
 IDS_OK = {'SREBF1': 'ENSG00000072310', 'SCD': 'ENSG00000099194', 'HMGCR': 'ENSG00000113161',
           'ACLY': 'ENSG00000131473', 'PPARG': 'ENSG00000132170', 'FASN': 'ENSG00000169710'}
-IDS_BAD = dict(IDS_OK); IDS_BAD['FASN'] = 'ENSG00000071082'   # 原脚本误用的 RPL31
+IDS_BAD = dict(IDS_OK); IDS_BAD['FASN'] = 'ENSG00000071082'   # RPL31 misused by the original script
 
 samples = sorted(set(A) & set(C) & set(str(c) for c in big.columns))
 rep['n_samples'] = len(samples)
@@ -39,7 +39,7 @@ a = np.array([A[s] for s in samples], float)
 c = np.array([C[s] for s in samples], float)
 
 def zmean(genedict, ref=None):
-    """跨样本 z 分后取基因均值。ref=None 表示在本样本集内标准化"""
+    """Take the gene mean after z-scoring across samples. ref=None means normalization within this sample set"""
     M = np.column_stack([genedict[g] for g in GENES])
     if ref is None:
         Z = (M - M.mean(0)) / M.std(0, ddof=1)
@@ -47,8 +47,8 @@ def zmean(genedict, ref=None):
         Z = (M - ref[0]) / ref[1]
     return Z.mean(1)
 
-print('=== C 与「6 基因等权 z 分均值」的一致性 ===')
-for lab, d in (('FASN 正确(ENSG00000169710)', IDS_OK), ('FASN 错误=RPL31(ENSG00000071082)', IDS_BAD)):
+print('=== Consistency between C and "6-gene equally weighted z-score mean" ===')
+for lab, d in (('FASN is correct (ENSG00000169710)', IDS_OK), ('FASN error=RPL31(ENSG00000071082)', IDS_BAD)):
     gd = {}
     for g, e in d.items():
         row = bidx[e]
@@ -62,9 +62,9 @@ for lab, d in (('FASN 正确(ENSG00000169710)', IDS_OK), ('FASN 错误=RPL31(ENS
                 'max_abs_diff_vs_C': round(float(np.max(np.abs(s6 - c))), 6)}
     print(f'  {lab:<36} C~zmean r={r:.6f} (rho={rho:.6f}) | A~zmean r={ra:.8f}')
 
-# 直接用 C 与各基因的相关（正确 FASN）作为"C 的构造指纹"
+# Directly use the correlation between C and each gene (correct FASN) as the "structural fingerprint of C"
 print()
-print('=== C 与各基因的相关（正确 ID）===')
+print('=== C Correlation with each gene (correct ID) ===')
 for g in GENES + ['CD36', 'FABP4']:
     e = {'CD36': 'ENSG00000135218', 'FABP4': 'ENSG00000170323'}.get(g, IDS_OK.get(g))
     row = bidx[e]
@@ -74,7 +74,7 @@ for g in GENES + ['CD36', 'FABP4']:
     rep[f'C~{g}'] = {'r': round(float(r), 4), 'p': round(float(p), 6), 'r_vs_A': round(float(ra), 4)}
     print(f'  C~{g:<7} r={r:+.4f} (P={p:.2e})   |  A~{g} r={ra:+.4f}')
 
-# 用正确 6 基因做"C 对分量的回归"，看权重
+# Do "C regression on components" with the correct 6 genes and look at the weights
 M = np.column_stack([raw[g] for g in GENES])
 M1 = np.column_stack([np.ones(len(samples)), M])
 beta, *_ = np.linalg.lstsq(M1, c, rcond=None)
@@ -84,7 +84,7 @@ rep['C_on_6genes_regression'] = {'r2': round(float(r2), 4),
                                  'intercept': round(float(beta[0]), 4),
                                  'coef': {g: round(float(b), 4) for g, b in zip(GENES, beta[1:])}}
 print()
-print('=== C 对 6 基因的多元回归（看权重是否近似等权）===')
+print('=== C Multiple regression of 6 genes (see whether the weights are approximately equally weighted) ===')
 print(f"  R2 = {r2:.4f}")
 for g, b in zip(GENES, beta[1:]):
     print(f'    {g:<8} coef = {b:+.4f}')

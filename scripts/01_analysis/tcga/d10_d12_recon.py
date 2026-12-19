@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D10-D12 勘察：_work 清单 + GEO 元数据 + TCGA 临床全列 + 评分列 + CN 簇分布"""
+"""D10-D12 Survey: _work list + GEO metadata + TCGA clinical full column + score column + CN cluster distribution"""
 import os, csv, json, collections
 
 W = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# 串行重渲染 fig6b/6c/6d/6f（R 里 plan("multisession") 会崩 -> 一律串行）
+# Serial re-rendering fig6b/6c/6d/6f (plan("multisession") in R will crash -> always serial)
 import subprocess, os, io, sys, time
 R = os.path.join(os.environ.get("R_BIN_DIR", "."), "Rscript.exe")
 FIG = os.path.join(os.environ.get("LPS_FIG_ROOT", "."), "fig6")

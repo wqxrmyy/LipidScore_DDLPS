@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# 单细胞分析工具链盘点
+# Single cell analysis tool chain inventory
 pkgs <- c("Seurat", "SeuratObject", "Matrix", "hdf5r", "AUCell", "GSEABase",
           "harmony", "SingleCellExperiment", "scater", "scran", "scDblFinder",
           "SingleR", "celldex", "ComplexHeatmap", "patchwork", "cowplot",

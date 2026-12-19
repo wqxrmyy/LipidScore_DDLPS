@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-#39 Step 1（前半）：下载 raw counts 矩阵（550.9 MB）
-- HEAD 取 Content-Length → Range 断点续传
-- 全量 gzip 解压校验（CRC32 + ISIZE 由 gzip 自身保证）
-- MatrixMarket 头部维度断言：行 == 49632（features）列 == 102753（cells）
-- SHA256 + 下载日期留痕
-输出：_work/s39_s1_matrix_report.json / .txt
+#39 Step 1 (first half): Download the raw counts matrix (550.9 MB)
+- HEAD takes Content-Length → Range and resumes uploading after breakpoint
+- Full gzip decompression check (CRC32 + ISIZE guaranteed by gzip itself)
+- MatrixMarket header dimension assertion: rows == 49632 (features) columns == 102753 (cells)
+- SHA256 + download date traces
+Output: _work/s39_s1_matrix_report.json/.txt
 """
 import os, io, json, gzip, time, hashlib, urllib.request, datetime
 
@@ -61,7 +61,7 @@ def sha256(path):
     return h.hexdigest()
 
 A("=" * 74)
-A("Step 1 前半：raw counts 矩阵下载与校验   [%s]" % TODAY)
+A("Step 1 First half: raw counts matrix download and verification [%s]" % TODAY)
 A("=" * 74)
 
 url = BASE + FN
@@ -71,13 +71,13 @@ expect = head_size(url)
 A("  HEAD Content-Length = %s B (%.1f MB)" % (expect, expect / 1048576.0))
 flush()
 
-# 残留 .part 处理
+# Residual .part processing
 if os.path.exists(tmp) and expect is not None:
     sz = os.path.getsize(tmp)
     if sz >= expect:
-        A("  [part] 残留 .part %d B >= 期望 → 校验后认领" % sz)
+        A("[part] Residual .part %d B >= Expectation → Claim after verification" % sz)
     else:
-        A("  [part] 残留 .part %d B → 续传" % sz)
+        A("[part] Remaining .part %d B → Resume" % sz)
 
 tries = 40
 for k in range(1, tries + 1):
@@ -113,46 +113,46 @@ for k in range(1, tries + 1):
                              (got - have) / 1048576.0 / max(el, 0.01)))
                         flush()
         if expect is not None and got != expect:
-            raise ValueError("长度不符 %d != %d" % (got, expect))
+            raise ValueError("Length does not match %d != %d" % (got, expect))
         os.replace(tmp, dst)
-        A("  [ok] 下载完成 %d B（尝试 %d 次）" % (got, k))
+        A("[ok] Download completed %d B (attempted %d times)" % (got, k))
         break
     except Exception as e:
         A("  [retry %d/%d] %s: %s" % (k, tries, type(e).__name__, str(e)[:70]))
         if "416" in str(e) or "Range Not Satisfiable" in str(e):
             if os.path.exists(tmp):
                 os.remove(tmp)
-            A("      → 416：丢弃 .part 从头下载")
+            A("→ 416: Discard .part and download it from the beginning")
         time.sleep(min(3 + 3 * k, 30))
     flush()
 else:
-    A("  [FAIL] 重试耗尽")
+    A("[FAIL] Retries exhausted")
 
-# ---------------- 校验
+# ---------------- Verification
 if os.path.exists(dst):
     A("")
     A("=" * 74)
-    A("校验")
+    A("check")
     A("=" * 74)
-    A("  文件 %s" % dst)
-    A("  字节 %d（期望 %s）%s" % (os.path.getsize(dst), expect,
+    A("File %s" % dst)
+    A("Byte %d (expected %s) %s" % (os.path.getsize(dst), expect,
                                  "✓" if expect == os.path.getsize(dst) else "✗"))
 
-    A("  ① 全量 gzip 解压中（约 550 MB → 数 GB）…")
+    A("① Full gzip decompression in progress (about 550 MB → several GB)…")
     flush()
     t0 = time.time()
     ok, info = gz_full_ok(dst)
-    A("     解压 %s：%s（%.1fs）" % ("成功" if ok else "失败",
+    A("Unzip %s: %s (%.1fs)" % ("success" if ok else "fail",
                                    ("%d B" % info) if ok else info, time.time() - t0))
     if not ok:
-        A("  !! gzip 校验失败，文件不可用")
+        A("!! gzip verification failed, file is not available")
     else:
-        # ② MatrixMarket 头部
+        # ②MatrixMarket header
         with gzip.open(dst, "rt", encoding="utf-8", errors="replace") as g:
             hdr = []
             for _ in range(6):
                 hdr.append(g.readline().rstrip("\n"))
-        A("  ② MatrixMarket 头部：")
+        A("② MatrixMarket header:")
         for i, h in enumerate(hdr[:4]):
             A("      L%d: %s" % (i + 1, h[:100]))
         data_line = None
@@ -164,16 +164,16 @@ if os.path.exists(dst):
             p = data_line.split()
             if len(p) >= 3:
                 dims = tuple(int(x) for x in p[:3])
-        A("  ③ 维度 = %s   （矩阵 Market 为 genes × cells）" % (dims,))
-        A("     断言 features(行) == 49632 : %s" % ("✓" if dims and dims[0] == 49632 else "✗"))
-        A("     断言 cells(列)   == 102753: %s" % ("✓" if dims and dims[1] == 102753 else "✗"))
+        A("③ Dimension = %s (Matrix Market is genes × cells)" % (dims,))
+        A("Assert features(line) == 49632 : %s" % ("✓" if dims and dims[0] == 49632 else "✗"))
+        A("Assert cells(column) == 102753: %s" % ("✓" if dims and dims[1] == 102753 else "✗"))
 
-        A("  ④ SHA256 计算中…")
+        A("④ SHA256 calculating...")
         flush()
         t0 = time.time()
         h = sha256(dst)
         A("     sha256 = %s" % h)
-        A("     耗时 %.1fs" % (time.time() - t0))
+        A("Time consuming %.1fs" % (time.time() - t0))
 
         rep = {"date": TODAY, "file": FN, "bytes": os.path.getsize(dst),
                "expected_bytes": expect, "decompressed_bytes": info,

@@ -1,8 +1,8 @@
 suppressPackageStartupMessages({
   library(Seurat); library(Matrix); library(harmony); library(future); library(FNN)
 })
-# ★ Step 3 实测：Windows 上 plan("multisession") 会因 future globals 超限崩溃，
-#   且 2 GB 级对象反复序列化反而慢 20 倍。全程单进程。
+# ★ Step 3 Actual measurement: plan("multisession") on Windows will crash due to future globals exceeding the limit.
+# And repeated serialization of 2 GB objects is 20 times slower. Entire single process.
 plan("sequential")
 
 W   <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work")
@@ -11,37 +11,37 @@ sink(LOG, split = TRUE)
 say <- function(...) cat(sprintf(...), "\n")
 t_start <- Sys.time()
 
-say("== Step 4  批次校正（batch = 患者，非样本）==")
+say("== Step 4 Batch calibration (batch = patients, not samples) ==")
 say("start: %s", format(t_start))
 say("")
-say("设计依据：sample = patient x tissue。harmony 按 patient 校正整体偏移；")
-say("若按 sample 校正，会把同一患者 WD/DD 之间的真实生物学差异一并抹掉。")
-say("本步定位：稳健性验证 + 可视化底图。核心判决（Q2 Kitagawa 分解）不依赖嵌入。")
-say("工具：FNN::get.knn（KD-tree），避免展开 n x n 距离矩阵。")
+say("Design basis: sample = patient x tissue. harmony corrects the overall offset by patient;")
+say("If correction were done by sample, the real biological difference between WD/DD of the same patient would be erased as well.")
+say("Positioning of this step: Robustness verification + visual base map. The core verdict (Q2 Kitagawa decomposition) does not rely on embedding.")
+say("Tool: FNN::get.knn(KD-tree), avoids unrolling n x n distance matrices.")
 
 so <- readRDS(file.path(W, "s39_seurat.s3.rds"))
 say("\nloaded: %d genes x %d cells", nrow(so), ncol(so))
 
-# ================= [0] metadata 核对 =================
-say("\n-- [0] metadata 核对 --")
+# ================= [0] metadata check =================
+say("\n-- [0] metadata check --")
 say("cols:       %s", paste(colnames(so@meta.data), collapse = ", "))
 say("assays:     %s", paste(names(so@assays), collapse = ", "))
 say("reductions: %s", paste(names(so@reductions), collapse = ", "))
-say("本步使用：  patient / tissue / L1 / L2 / L3")
+say("This step uses:  patient / tissue / L1 / L2 / L3")
 
 gd <- so@meta.data[["grade"]]
 if (!is.null(gd)) {
   uv <- sort(unique(as.character(gd)))
-  say("\n※ 记账：metadata 的 grade 列取值 %d 个，例：%s",
+  say("\n※ note: the metadata grade column has %d distinct values, e.g. %s",
       length(uv), paste(utils::head(uv, 10), collapse = ", "))
-  say("  这不是 1/2/3 病理分级（取值与 L3 细胞类型数一一对应，如 11777 = Adipo diff_1）；")
-  say("  疑为注释文件里的类型编码被误命名为 grade。本步不使用该列；")
-  say("  原始 barcodes 列定义已另行核对（见 s39_s4_barcode_cols.txt）。")
+  say("  these are not pathological grades 1/2/3 (the values map one-to-one to the number of L3 cell types, e.g. 11777 = Adipo diff_1);")
+  say("It is suspected that the type code in the comment file is mistakenly named grade. This column is not used in this step;")
+  say("The original barcodes column definition has been checked separately (see s39_s4_barcode_cols.txt).")
 }
 
-# ================= [1] 指标函数 =================
+# ================= [1] Indicator function =================
 DIMS <- 1:30
-KK   <- 30   # kNN 邻居数
+KK   <- 30   # kNN neighbor number
 
 mix_stats <- function(emb, batch, l1, l3, tissue, k = KK) {
   nn <- FNN::get.knn(emb, k = k)$nn.index
@@ -54,7 +54,7 @@ mix_stats <- function(emb, batch, l1, l3, tissue, k = KK) {
 }
 rand_base <- function(x) { p <- table(x) / length(x); sum(p^2) }
 
-# 二分类 kNN 判别，返回 acc / 多数类基线 / 增益
+# Two-class kNN discrimination, return acc / majority class baseline / gain
 classify_knn <- function(emb, lab, k = 15) {
   lab <- as.character(lab)
   if (length(unique(lab)) < 2) return(NULL)
@@ -67,22 +67,22 @@ classify_knn <- function(emb, lab, k = 15) {
     ngain = (acc - base) / max(1 - base, 1e-9), n = length(lab))
 }
 
-say("\n-- [1] 随机基线（按当前细胞组成）--")
-say("  同患者 %.4f | 同 L1 %.4f | 同 L3 %.4f | 同组织 %.4f",
+say("\n-- [1] Random baseline (from current cell composition) --")
+say("Same patient %.4f | Same as L1 %.4f | Same as L3 %.4f | Same tissue %.4f",
     rand_base(so$patient), rand_base(so$L1), rand_base(so$L3), rand_base(so$tissue))
 
-# ================= [2] 校正前 =================
+# ================= [2] Before correction =================
 pca_emb <- Embeddings(so, "pca")[, DIMS]
-say("\n-- [2] 校正前（PCA 1:30）kNN(%d) --", KK)
+say("\n-- [2] Before correction (PCA 1:30) kNN(%d) --", KK)
 t0 <- Sys.time()
 m0 <- mix_stats(pca_emb, so$patient, so$L1, so$L3, so$tissue)
-say("  同患者 %.4f | 同 L1 %.4f | 同 L3 %.4f | 同组织 %.4f   [%.1fs]",
+say("Same patient %.4f | Same L1 %.4f | Same L3 %.4f | Same tissue %.4f [%.1fs]",
     m0["same_patient"], m0["same_L1"], m0["same_L3"], m0["same_tissue"],
     as.numeric(difftime(Sys.time(), t0, units = "secs")))
 
 # ================= [3] harmony =================
 say("\n-- [3] RunHarmony (group.by.vars = patient) --")
-say("  harmony %s；RunHarmony 为 S3 泛型，参数名用候选链实测：",
+say("harmony %s; RunHarmony is an S3 generic, and the parameter name is measured using the candidate chain:",
     as.character(packageVersion("harmony")))
 cands <- list(
   list(group.by.vars = "patient", reduction = "pca", dims.use = DIMS,
@@ -102,39 +102,39 @@ t0 <- Sys.time(); so_new <- NULL; hit <- NA
 for (i in seq_along(cands)) {
   r <- tryCatch(do.call(RunHarmony, c(list(object = so), cands[[i]])),
                 error = function(e) {
-                  say("  [try %d] 失败: %s", i, substr(conditionMessage(e), 1, 150)); NULL
+                  say("[try %d] failed: %s", i, substr(conditionMessage(e), 1, 150)); NULL
                 })
   if (!is.null(r)) { so_new <- r; hit <- i; break }
 }
-if (is.null(so_new)) stop("RunHarmony 全部候选失败")
+if (is.null(so_new)) stop("RunHarmony all candidates failed")
 so <- so_new
-say("  [OK] 候选 %d 成功；reductions: %s", hit, paste(names(so@reductions), collapse = ", "))
+say("[OK] Candidate %d successful; reductions: %s", hit, paste(names(so@reductions), collapse = ", "))
 HRED <- if ("harmony" %in% names(so@reductions)) "harmony" else
         setdiff(names(so@reductions), c("pca", "umap"))[1]
-say("  使用 reduction: %s | 耗时 %.1fs", HRED,
+say("Use reduction: %s | takes %.1fs", HRED,
     as.numeric(difftime(Sys.time(), t0, units = "secs")))
 
-# ================= [4] 校正后 =================
+# ================= [4] After correction =================
 har_emb <- Embeddings(so, HRED)[, DIMS]
-say("\n-- [4] 校正后（harmony 1:30）kNN(%d) --", KK)
+say("\n-- [4] After correction (harmony 1:30) kNN(%d) --", KK)
 t0 <- Sys.time()
 m1 <- mix_stats(har_emb, so$patient, so$L1, so$L3, so$tissue)
-say("  同患者 %.4f | 同 L1 %.4f | 同 L3 %.4f | 同组织 %.4f   [%.1fs]",
+say("Same patient %.4f | Same L1 %.4f | Same L3 %.4f | Same tissue %.4f [%.1fs]",
     m1["same_patient"], m1["same_L1"], m1["same_L3"], m1["same_tissue"],
     as.numeric(difftime(Sys.time(), t0, units = "secs")))
 
-say("\n-- [5] 对照表 --")
-say("  指标                 校正前    校正后   随机基线")
-say("  同患者邻居比例 (低好) %.4f    %.4f    %.4f", m0["same_patient"], m1["same_patient"], rand_base(so$patient))
-say("  同 L1 邻居比例 (高好)  %.4f    %.4f    %.4f", m0["same_L1"], m1["same_L1"], rand_base(so$L1))
-say("  同 L3 邻居比例 (高好)  %.4f    %.4f    %.4f", m0["same_L3"], m1["same_L3"], rand_base(so$L3))
-say("  同组织邻居比例 (高好)  %.4f    %.4f    %.4f", m0["same_tissue"], m1["same_tissue"], rand_base(so$tissue))
+say("\n-- [5] Comparison table --")
+say("Index Before Correction After Correction Random Baseline")
+say("Ratio of neighbors with the patient (low is good) %.4f %.4f %.4f", m0["same_patient"], m1["same_patient"], rand_base(so$patient))
+say("Same L1 neighbor ratio (high is good) %.4f %.4f %.4f", m0["same_L1"], m1["same_L1"], rand_base(so$L1))
+say("Same L3 neighbor ratio (high is good) %.4f %.4f %.4f", m0["same_L3"], m1["same_L3"], rand_base(so$L3))
+say("Proportion of neighbors in the same tissue (high is good) %.4f %.4f %.4f", m0["same_tissue"], m1["same_tissue"], rand_base(so$tissue))
 
-# ================= [6] 过度校正检验 =================
+# ================= [6] Overcorrection test =================
 PAIRS <- c("P1", "P4", "P7", "P10", "P14", "P15", "P16")
-say("\n-- [6] ★ 过度校正检验：同患者内 WD vs DD 可分性 --")
-say("  判读：acc 应显著高于多数类基线 base；若 acc 回落到 base 附近 => 真实差异被抹平。")
-say("  （不可用 0.5 作基线：配对患者 WD/DD 细胞数不均衡）")
+say("\n-- [6] ★ Over-correction test: WD vs DD separability within the same patient --")
+say("Interpretation: acc should be significantly higher than the majority class baseline base; if acc falls back to near base => the real difference is smoothed out.")
+say("  (0.5 cannot serve as baseline: paired patients have uneven WD/DD cell numbers)")
 say("  %-5s %7s %7s | %9s %9s %9s | %9s %9s %9s", "pat", "nWD", "nDD",
     "acc_pre", "base", "gain_pre", "acc_post", "gain_post", "ngain_post")
 PRE <- POST <- NULL
@@ -148,26 +148,26 @@ for (p in PAIRS) {
       a["acc"], a["base"], a["gain"], b["acc"], b["gain"], b["ngain"])
   PRE  <- rbind(PRE,  a); POST <- rbind(POST, b)
 }
-say("  平均：acc %.3f -> %.3f | base %.3f | 增益 gain %.3f -> %.3f | 归一化增益 %.3f -> %.3f",
+say("Average: acc %.3f -> %.3f | base %.3f | gain gain %.3f -> %.3f | normalized gain %.3f -> %.3f",
     mean(PRE[, "acc"]), mean(POST[, "acc"]), mean(PRE[, "base"]),
     mean(PRE[, "gain"]), mean(POST[, "gain"]),
     mean(PRE[, "ngain"]), mean(POST[, "ngain"]))
 
-# ================= [7] Adipo diff 内部（描述性） =================
-say("\n-- [7] ★ 描述性观察：Adipo diff 内部 WD vs DD 可分性（不作判决）--")
-say("  说明：若 WD/DD 差异纯由「组成」驱动，则 Adipo diff 类内部应难以区分；")
-say("  本项仅供 Step 6/7 对照，判决以事先登记的分解线为准。")
+# ================= [7] Adipo diff internal (descriptive) =================
+say("\n-- [7] ★ Descriptive observation: WD vs DD separability within Adipo diff (no decision) --")
+say("  Note: if WD/DD differences were driven purely by composition, the Adipo diff class should be hard to separate internally;")
+say("  this item is for Step 6/7 comparison only; decisions follow the pre-registered decomposition line.")
 adipo <- which(so$L2 == "Adipo diff" & so$patient %in% PAIRS &
                so$tissue %in% c("DDLPS-WD", "DDLPS-DD"))
-say("  Adipo diff（7 配对患者内）n = %d", length(adipo))
+say("Adipo diff (within 7 matched patients) n = %d", length(adipo))
 say("  %-5s %7s %7s | %9s %9s %9s | %9s %9s", "pat", "nWD", "nDD",
     "acc_pre", "acc_post", "base", "gain_pre", "gain_post")
 gp <- gq <- numeric(0)
 for (p in PAIRS) {
   sel <- adipo[so$patient[adipo] == p]
-  if (length(sel) < 100) { say("  %-5s  n=%d <100，跳过", p, length(sel)); next }
+  if (length(sel) < 100) { say("%-5s n=%d <100, skip", p, length(sel)); next }
   lab <- ifelse(so$tissue[sel] == "DDLPS-WD", "WD", "DD")
-  if (length(unique(lab)) < 2) { say("  %-5s  单一组织，跳过", p); next }
+  if (length(unique(lab)) < 2) { say("%-5s single tissue, skip", p); next }
   a <- classify_knn(pca_emb[sel, , drop = FALSE], lab)
   b <- classify_knn(har_emb[sel, , drop = FALSE], lab)
   say("  %-5s %7d %7d | %9.3f %9.3f %9.3f | %9.3f %9.3f",
@@ -175,9 +175,9 @@ for (p in PAIRS) {
       a["acc"], b["acc"], a["base"], a["gain"], b["gain"])
   gp <- c(gp, a["gain"]); gq <- c(gq, b["gain"])
 }
-if (length(gp)) say("  平均增益：校正前 %+.3f -> 校正后 %+.3f", mean(gp), mean(gq))
+if (length(gp)) say("Average gain: before correction %+.3f -> after correction %+.3f", mean(gp), mean(gq))
 
-say("\n-- [7b] 跨患者可迁移性（留一患者：其余 6 例作参考，预测目标患者）--")
+say("\n-- [7b] Cross-patient transferability (leave one patient: other 6 as reference, predict target patient) --")
 transfer <- function(emb, pool, k = 15) {
   res <- NULL
   for (p in PAIRS) {
@@ -198,11 +198,11 @@ transfer <- function(emb, pool, k = 15) {
 }
 pool_all <- which(so$patient %in% PAIRS & so$tissue %in% c("DDLPS-WD", "DDLPS-DD"))
 tp0 <- transfer(pca_emb, pool_all); tp1 <- transfer(har_emb, pool_all)
-say("  全部 WD/DD 细胞：校正前 acc %.3f (base %.3f, gain %+.3f) -> 校正后 acc %.3f (base %.3f, gain %+.3f)",
+say("  all WD/DD cells: before correction acc %.3f (base %.3f, gain %+.3f) -> after correction acc %.3f (base %.3f, gain %+.3f)",
     tp0["acc"], tp0["base"], tp0["gain"], tp1["acc"], tp1["base"], tp1["gain"])
 ta0 <- transfer(pca_emb, adipo); ta1 <- transfer(har_emb, adipo)
 if (!is.null(ta0) && !is.null(ta1)) {
-  say("  仅 Adipo diff   ：校正前 acc %.3f (base %.3f, gain %+.3f) -> 校正后 acc %.3f (base %.3f, gain %+.3f)",
+  say("Adipo diff only: acc %.3f (base %.3f, gain %+.3f) before correction -> acc %.3f (base %.3f, gain %+.3f) after correction",
       ta0["acc"], ta0["base"], ta0["gain"], ta1["acc"], ta1["base"], ta1["gain"])
 }
 
@@ -222,12 +222,12 @@ purity <- function(emb, lab, n = 3000, k = 10, seed = 42) {
 }
 uh <- Embeddings(so, "umap.harmony")
 base_l3 <- rand_base(so$L3)
-say("\n  L3 kNN 纯度（抽样3000, k=10）：随机基线 %.4f | harmony-UMAP %.4f (%.1fx)",
+say("\n  L3 kNN purity (sample 3000, k=10): random baseline %.4f | harmony-UMAP %.4f (%.1fx)",
     base_l3, purity(uh, so$L3), purity(uh, so$L3) / base_l3)
-say("  L1 kNN 纯度                  ：随机基线 %.4f | harmony-UMAP %.4f (%.1fx)",
+say("L1 kNN purity: random baseline %.4f | harmony-UMAP %.4f (%.1fx)",
     rand_base(so$L1), purity(uh, so$L1), purity(uh, so$L1) / rand_base(so$L1))
 
-# ================= [9] 保存 =================
+# ================= [9] Save =================
 out <- file.path(W, "s39_seurat.s4.rds")
 say("\nsaving -> %s", out)
 t0 <- Sys.time()

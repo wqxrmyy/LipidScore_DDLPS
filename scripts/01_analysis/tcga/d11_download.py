@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D11：下载 GSE221492 bulk LPS atlas 矩阵（独立队列复现用）"""
+"""D11: Download GSE221492 bulk LPS atlas matrix (for independent cohort reproduction)"""
 import os, sys, urllib.request, json, time
 
 OUT = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work", "gse221492")

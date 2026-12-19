@@ -1,11 +1,11 @@
 ## =============================================================================
-##  S33 · Fig6 6F：评分 A x CD36 四层 KM + 多因素（Q6' = 4 层，不建新模型）
+## S33 · Fig6 6F: Score A x CD36 four-layer KM + multifactor (Q6' = 4 layers, no new model)
 ##  ---------------------------------------------------------------------------
-##  依据：D26 §一 Q6'；LIM-P3-001（n=50/事件 23，不建 RSF+LASSO 新模型）
-##  输入：TCGA_Score.csv / TCGA_clinical_real.csv / TCGA_LPS_real_log2cpm.rds
-##  基因：ENSG 定位（已核验）RICTOR=ENSG00000133030 CD36=ENSG00000135218
-##  输出：_work/s33_6f_*.csv / s33_6f_report.txt / fig6_data/km_*.pdf|png
-##  注：★ CD36 单变量与 OS 无关（P=0.456，见 D26 §4.5）→ CD36 维度是否有区分须实测
+## Basis: D26 § 1 Q6'; LIM-P3-001 (n=50/event 23, no new RSF+LASSO model will be built)
+## Input: TCGA_Score.csv / TCGA_clinical_real.csv / TCGA_LPS_real_log2cpm.rds
+## Gene: ENSG location (verified) RICTOR=ENSG00000133030 CD36=ENSG00000135218
+## Output: _work/s33_6f_*.csv / s33_6f_report.txt / fig6_data/km_*.pdf|png
+## Note: ★ CD36 single variable has nothing to do with OS (P=0.456, see D26 §4.5) → Whether there is a difference in CD36 dimensions must be measured
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(survival); library(survminer) })
@@ -17,7 +17,7 @@ LOG <- file.path(W, "s33_6f_report.txt"); if (file.exists(LOG)) file.remove(LOG)
 A <- function(...) { s <- paste0(...); cat(s, "\n", sep = ""); cat(s, "\n", sep = "", file = LOG, append = TRUE) }
 
 A("===============================================================================")
-A("S33 6F  评分 A x CD36 四层 KM（Q6'=4 层）  ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+A("S33 6F Rated A x CD36 Quad Ply KM (Q6'=4 ply)", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
 A("===============================================================================")
 
 sc <- read.csv(file.path(Root, "data/raw/TCGA_Score.csv"))
@@ -33,16 +33,16 @@ df <- merge(sc, E, by = "Sample")
 df <- merge(df, cl[, c("barcode", "OS_time", "OS_status", "paper_purity", "paper_CN.cluster")],
             by.x = "Sample", by.y = "barcode")
 df <- df[!is.na(df$OS_time) & df$OS_time > 0 & !is.na(df$OS_status), ]
-A("n = ", nrow(df), "   事件 = ", sum(df$OS_status == 1))
+A("n = ", nrow(df), "event =", sum(df$OS_status == 1))
 A("")
 
-## ---------------------------------------------------------------- 分层口径
-A("-- 分组口径（中位切分；RICTOR/MTOR 检查并列导致的失衡）--")
+## --------------------------------------------------------------------- Layered convention
+A("-- Grouping rule (median split; RICTOR/MTOR checked for imbalance caused by ties) --")
 med <- function(v) median(v)
 for (v in c("Score", "CD36", "RICTOR", "MTOR")) {
   n_gt <- sum(df[[v]] > med(df[[v]])); n_le <- sum(df[[v]] <= med(df[[v]]))
   A(sprintf("  %-8s median=%.4f  > median: %2d   <= median: %2d %s", v, med(df[[v]]), n_gt, n_le,
-            if (abs(n_gt - n_le) > 2) "  ★ 并列导致失衡" else ""))
+            if (abs(n_gt - n_le) > 2) "★ Juxtaposition leads to imbalance" else ""))
 }
 A("")
 
@@ -53,12 +53,12 @@ df$S <- factor(df$S, levels = c("Score_low", "Score_high"))
 df$C <- factor(df$C, levels = c("CD36_low", "CD36_high"))
 df$R <- factor(df$R, levels = c("RICTOR_low", "RICTOR_high"))
 
-## ---------------------------------------------------------------- KM 工具
+## --------------------------------------------------------------- KM Tools
 km_tab <- function(g, lab, tag) {
   A(sprintf("---- %s ----", lab))
   f <- as.formula(paste("Surv(OS_time, OS_status) ~", g))
   fit <- survfit(f, data = df)
-  st <- summary(fit)$table          # 行名形如 "S=Score_low"；列含 records/events/median
+  st <- summary(fit)$table          # Row names are in the form "S=Score_low"; columns include records/events/median
   if (is.null(dim(st))) st <- t(as.matrix(st))
   med_os <- as.numeric(st[, "median"])
   tab <- data.frame(stratum = sub("^[^=]*=", "", rownames(st)),
@@ -74,12 +74,12 @@ km_tab <- function(g, lab, tag) {
 }
 
 A("===============================================================================")
-A("-- [1] 基线：评分 A 2 层（现稿已用）--")
+A("-- [1] Baseline: Score A 2-tier (used in current manuscript) --")
 A("===============================================================================")
 r2 <- km_tab("S", "Score A (2 strata)", "s2")
 
 A("===============================================================================")
-A("-- [2] ★ 主分析：评分 A x CD36 四层（Q6' 裁定）--")
+A("-- [2] ★ primary analysis: Score A x CD36 four layers (Q6' decision) --")
 A("===============================================================================")
 df$SC <- factor(paste(df$S, df$C, sep = " | "),
                 levels = c("Score_low | CD36_low", "Score_low | CD36_high",
@@ -87,7 +87,7 @@ df$SC <- factor(paste(df$S, df$C, sep = " | "),
 r4 <- km_tab("SC", "Score A x CD36 (4 strata)", "s4")
 
 A("===============================================================================")
-A("-- [3] 对照（因 CD36 单变量不显著）：评分 A x RICTOR 四层 --")
+A("-- [3] Control (not significant due to CD36 univariate): Score A x RICTOR Four Tiers --")
 A("===============================================================================")
 df$SR <- factor(paste(df$S, df$R, sep = " | "),
                 levels = c("Score_low | RICTOR_low", "Score_low | RICTOR_high",
@@ -95,7 +95,7 @@ df$SR <- factor(paste(df$S, df$R, sep = " | "),
 r4b <- km_tab("SR", "Score A x RICTOR (4 strata)", "s4b")
 
 A("===============================================================================")
-A("-- [4] 多因素 Cox（连续变量；QR 检查）--")
+A("-- [4] Multifactor Cox (continuous variable; QR check) --")
 A("===============================================================================")
 z <- function(v) as.numeric(scale(v))
 for (vars in list(c("Score"), c("Score", "CD36"), c("Score", "RICTOR"), c("Score", "CD36", "RICTOR"))) {
@@ -115,22 +115,22 @@ for (vars in list(c("Score"), c("Score", "CD36"), c("Score", "RICTOR"), c("Score
 }
 
 A("===============================================================================")
-A("-- [5] ★ 四层分层的分层效力（每格 n / 事件）与最小格判定 --")
+A("-- [5] ★ Power of the four-layer stratification (n / events per cell) and minimum-cell assessment --")
 A("===============================================================================")
 for (g in c("SC", "SR")) {
   t <- table(df[[g]], df$OS_status)
   nn <- tapply(df$OS_status, df[[g]], length); ev <- tapply(df$OS_status, df[[g]], sum)
-  A(sprintf("  [%s] 最小 n = %d, 最小事件 = %d  → %s", g, min(nn), min(ev),
-            if (min(ev) < 5) "★ 效力偏紧，须在图中标注每格 n/事件" else "可用"))
+  A(sprintf("[%s] minimum n = %d, minimum event = %d -> %s", g, min(nn), min(ev),
+            if (min(ev) < 5) "★ Power is tight; annotate n/events per cell in the figure" else "OK"))
 }
 A("")
 
-## ---------------------------------------------------------------- 出图
-A("-- [6] 出图（KM；先出数字版，风格统一于 Fig5 主题）--")
+## ------------------------------------------------------------------------ Publish the picture
+A("-- [6] Publish pictures (KM; digital version will be published first, the style will be unified with the Fig5 theme) --")
 mk <- function(g, lab, fn, cols) {
   f <- as.formula(paste("Surv(OS_time, OS_status) ~", g))
   fit <- survfit(f, data = df)
-  ## ★ survminer 会回溯 fit$call$formula；函数内以符号 f 建 fit 会丢引用 → 显式回填
+  ## ★ survminer will backtrack fit$call$formula; building fit with symbol f in the function will lose references → explicit backfilling
   fit$call$formula <- f
   fit$call$data <- quote(df)
   nl <- length(fit$strata)
@@ -145,22 +145,22 @@ mk <- function(g, lab, fn, cols) {
   print(p, newpage = FALSE); dev.off()
   png(file.path(FIG, paste0(fn, ".png")), width = 2.6, height = 2.7, units = "in", res = 300)
   print(p, newpage = FALSE); dev.off()
-  A("  ", fn, ".pdf/.png 写出")
+  A("  ", fn, " written (.pdf/.png)")
 }
 mk("S",  "Score A (2)", "km_score2", c("#2C6E9B", "#B00000"))
 mk("SC", "Score x CD36 (4)", "km_score_cd36_4", c("#2C6E9B", "#7FB3D5", "#E08A7A", "#B00000"))
 mk("SR", "Score x RICTOR (4)", "km_score_rictor_4", c("#2C6E9B", "#7FB3D5", "#E08A7A", "#B00000"))
 A("")
 
-## ---------------------------------------------------------------- 导出
+## --------------------------------------------------------------------- Export
 write.csv(r2$tab, file.path(W, "s33_6f_km_2strata.csv"), row.names = FALSE)
 write.csv(r4$tab, file.path(W, "s33_6f_km_score_cd36_4.csv"), row.names = FALSE)
 write.csv(r4b$tab, file.path(W, "s33_6f_km_score_rictor_4.csv"), row.names = FALSE)
 write.csv(df[, c("Sample", "Score", "CD36", "RICTOR", "MTOR", "S", "C", "R", "SC", "SR",
                  "OS_time", "OS_status", "paper_purity", "paper_CN.cluster")],
           file.path(W, "s33_6f_data.csv"), row.names = FALSE)
-A("写出 s33_6f_km_*.csv / s33_6f_data.csv")
+A("Writing s33_6f_km_*.csv / s33_6f_data.csv")
 A("")
-A(sprintf("★ 汇总：2层 P=%.3g | 4层(S x CD36) P=%.3g | 4层(S x RICTOR) P=%.3g",
+A(sprintf("★ Summary: 2 layers P=%.3g | 4 layers (S x CD36) P=%.3g | 4 layers (S x RICTOR) P=%.3g",
           r2$p, r4$p, r4b$p))
 A("DONE_S33_6F")

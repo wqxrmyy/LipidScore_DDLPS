@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D7/D9 第三步：CN 复杂度信号稳健性 + 评分公式定位（为独立队列复现做准备）"""
+"""D7/D9 step 3: robustness of the CN-complexity signal + localisation of the score formula (preparation for independent-cohort replication)"""
 import os, csv, json, math, re
 import numpy as np, pyreadr
 from scipy import stats
@@ -18,7 +18,7 @@ def num(x):
         v = float(x); return None if math.isnan(v) else v
     except Exception: return None
 
-# --- 1. CN cluster vs 评分：控制纯度 ---
+# --- 1. CN cluster vs scoring: control purity ---
 def partial(x, y, z):
     X = np.asarray(x, float); Y = np.asarray(y, float); Z = np.asarray(z, float)
     A = np.column_stack([np.ones_like(Z), Z])
@@ -40,7 +40,7 @@ rep['CNcluster_vs_purity'] = None
 if len(ok) >= 8:
     r, p = stats.pearsonr([r['cn'] for r in ok], [r['pu'] for r in ok])
     rep['CNcluster_vs_purity'] = {'r': round(float(r), 4), 'p': round(float(p), 5), 'n': len(ok)}
-# 按 CN cluster 分组的评分
+# Ratings grouped by CN cluster
 grp = {}
 for r in rec:
     if r['cn'] is None: continue
@@ -51,7 +51,7 @@ if len(ks) >= 2:
     H, pk = stats.kruskal(*ks)
     rep['kruskal_CNcluster'] = {'H': round(float(H), 4), 'p': round(float(pk), 6)}
 
-# --- 2. CN cluster vs MDM2 表达 ---
+# --- 2. CN cluster vs MDM2 expression ---
 df = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
 df = df[list(df.keys())[0]]
 idx = {str(i).split('.')[0]: str(i) for i in df.index}
@@ -72,7 +72,7 @@ for g, e in ENS.items():
         t[g] = {'r_vs_CNcluster': round(float(r), 4), 'p': round(float(p), 5), 'n': len(x)}
 rep['CNcluster_vs_amplicon_expression'] = t
 
-# --- 3. 定位脂代谢评分的计算脚本（SREBF1+SCD+HMGCR+ACLY 同现）---
+# --- 3. Calculation script for positioning lipid metabolism score (SREBF1+SCD+HMGCR+ACLY co-occurs) ---
 cands = []
 root0 = os.path.join(os.environ.get("LPS_DATA_ROOT", "."), "1")
 for root, dirs, files in os.walk(root0):

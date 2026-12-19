@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Step 2 样本映射验证。
-一次流式扫描 raw mtx.gz，同时得到：
-  (a) 每个细胞的 total counts（用于 CP10K 归一化）
-  (b) 一组 marker 基因在每个细胞中的 counts（稀疏提取）
-然后按 组织 / 患者 聚合，用脂肪细胞标志（ADIPOQ/PLIN1/LEP）反查样本身份，
-验证注释标签与真实生物学一致（映射无错位）。
+"""Step 2 Sample mapping verification.
+A streaming scan of raw mtx.gz yields:
+  (a) Total counts per cell (for CP10K normalization)
+  (b) Counts of a set of marker genes in each cell (sparse extraction)
+Then aggregate by tissue/patient, and use adipocyte markers (ADIPOQ/PLIN1/LEP) to check the sample identity.
+Verify that annotation labels are consistent with real biology (no mapping misalignments).
 """
 import os, gzip, json, time
 import numpy as np
@@ -25,7 +25,7 @@ def A(s):
     print(s, flush=True)
 
 A('=' * 78)
-A('Step 2 样本映射验证 — %s' % time.strftime('%Y-%m-%d %H:%M:%S'))
+A('Step 2 Sample mapping verification — %s' % time.strftime('%Y-%m-%d %H:%M:%S'))
 A('=' * 78)
 
 # ---------- 1. features ----------
@@ -36,7 +36,7 @@ with gzip.open(FEAT, 'rt', encoding='utf-8', errors='replace') as f:
         if p and p[0]:
             feat_sym.append(p[0])
 n_features = len(feat_sym)
-A('features: %d 行' % n_features)
+A('features: %d lines' % n_features)
 
 PANEL = {
     'Adipocyte identity': ['ADIPOQ', 'PLIN1', 'LEP', 'FABP4', 'CIDEC', 'PLIN4', 'PLIN2', 'CEBPA'],
@@ -65,29 +65,29 @@ for g in wanted:
             picked.append((g, r))
     else:
         missing.append(g)
-A('目标 marker: 命中 %d 个基因（含 %d 个重复名行）；未命中 %d 个' %
+A('Target marker: %d genes were hit (containing %d duplicate name rows); %d were missed' %
   (len(set(g for g, _ in picked)), len(picked), len(missing)))
 if missing:
-    A('  未命中: %s' % ', '.join(missing))
+    A('Miss: %s' % ', '.join(missing))
 
 row2slot = {}
 slots = []
 sym_list = []
 for gi, (g, r) in enumerate(picked):
-    if r in row2slot:      # 同一 feature 行已在（理论上不会）
+    if r in row2slot:      # The same feature line is already there (theoretically not)
         continue
     row2slot[r] = gi
     slots.append(gi)
     sym_list.append(g)
 target_rows = np.array(sorted(row2slot.keys()), dtype=np.int64)
 maxrow = int(target_rows.max())
-A('唯一目标 feature 行: %d（最大行号 %d / %d）' % (len(target_rows), maxrow, n_features))
+A('unique target feature rows: %d (max row index %d / %d)' % (len(target_rows), maxrow, n_features))
 
 rowmap = np.full(n_features, -1, dtype=np.int32)
 for r, gi in row2slot.items():
     rowmap[r] = gi
 
-# ---------- 2. 注释表 ----------
+# ---------- 2. Comment table ----------
 barcodes, patients, tissues, ct_l1, ct_l2, ct_l3 = [], [], [], [], [], []
 with gzip.open(ANN, 'rt', encoding='utf-8', errors='replace') as f:
     for line in f:
@@ -97,15 +97,15 @@ with gzip.open(ANN, 'rt', encoding='utf-8', errors='replace') as f:
         barcodes.append(p[0]); patients.append(p[1]); tissues.append(p[2])
         ct_l1.append(p[5]); ct_l2.append(p[6]); ct_l3.append(p[7])
 n_cells = len(barcodes)
-A('注释表: %d 细胞' % n_cells)
+A('Annotation table: %d cells' % n_cells)
 tissue_arr = np.array(tissues)
 patient_arr = np.array(patients)
 l1_arr = np.array(ct_l1)
 l2_arr = np.array(ct_l2)
 l3_arr = np.array(ct_l3)
 
-# ---------- 3. 一次流式扫描 mtx ----------
-A('--- 流式扫描 mtx（%.1f MB）...' % (os.path.getsize(MTX) / 1048576))
+# ---------- 3. One streaming scan mtx ----------
+A('--- Streaming scan mtx (%.1f MB)...' % (os.path.getsize(MTX) / 1048576))
 expr = np.zeros((len(sym_list), n_cells), dtype=np.float32)
 total = np.zeros(n_cells, dtype=np.float64)
 nnz_target = 0
@@ -116,7 +116,7 @@ def consume(block):
     if a.size % 3 != 0:
         raise RuntimeError('block not multiple of 3: %d' % a.size)
     a = a.reshape(-1, 3)
-    r0 = a[:, 0].astype(np.int64) - 1          # ★ mtx 行号是 1-based → 必须转 0-based
+    r0 = a[:, 0].astype(np.int64) - 1          # ★ mtx line number is 1-based → must be converted to 0-based
     c = a[:, 1].astype(np.int64) - 1
     v = a[:, 2].astype(np.float64)
     total[:] += np.bincount(c, weights=v, minlength=n_cells)[:n_cells]
@@ -154,20 +154,20 @@ with gzip.open(MTX, 'rb') as f:
             A('    blk %-4d  %.1f%%  %.0fs' % (nblk, 100 * f.tell() / os.path.getsize(MTX), time.time() - t0))
     if buf.strip():
         consume(buf)
-A('  扫描完成: %d 块, %.0fs, 目标基因非零 %d' % (nblk, time.time() - t0, nnz_target))
+A('Scan completed: %d blocks, %.0fs, target gene non-zero %d' % (nblk, time.time() - t0, nnz_target))
 
-# 校验：per-cell 深度是否合理
+# Verification: Is the per-cell depth reasonable?
 A('  per-cell total counts: median=%.0f  min=%.0f  max=%.0f  sum=%.0f' %
   (np.median(total), total.min(), total.max(), total.sum()))
 
-# ---------- 4. 归一化 ----------
+# ---------- 4. Normalization ----------
 scale = 1e4 / np.maximum(total, 1.0)
 logn = np.log1p(expr.astype(np.float64) * scale[None, :])   # slot × cell
 sym_index = {g: i for i, g in enumerate(sym_list)}
 
-# --- sanity：行号映射正确性自检（ACTB/B2M 应接近全细胞检出）---
+# --- sanity: self-test of line number mapping correctness (ACTB/B2M should be close to whole cell detection) ---
 A('')
-A('--- sanity: marker 检出率（预期 ACTB/B2M ≈ 全细胞；ADIPOQ 仅脂肪来源高）---')
+A('--- sanity: marker detection rate (expected ACTB/B2M ~ all cells; ADIPOQ high only in fat-derived cells) ---')
 for g in ['ACTB', 'GAPDH', 'B2M', 'MALAT1', 'ADIPOQ', 'PLIN1', 'LEP', 'FABP4', 'CD36', 'PPARG']:
     if g in sym_index:
         i = sym_index[g]
@@ -183,10 +183,10 @@ def agg(mask, label):
             'mean_log1p_cp10k': {sym_list[i]: round(float(sub[i].mean()), 4) for i in range(len(sym_list))},
             'pct_detected': {sym_list[i]: round(float(det[i] * 100), 2) for i in range(len(sym_list))}}
 
-# 4a. 按组织
+# 4a. By tissue
 A('')
 A('=' * 78)
-A('4a. 按组织层级聚合（关键 marker）')
+A('4a. Aggregation by organizational level (key marker)')
 A('=' * 78)
 KEY = ['ADIPOQ', 'PLIN1', 'LEP', 'FABP4', 'CIDEC', 'CD36', 'LPL',
        'SREBF1', 'SCD', 'HMGCR', 'ACLY', 'PPARG', 'FASN',
@@ -204,7 +204,7 @@ for t in present:
         A('%-12s %8d | %s' % (t, st['n_cells'],
                               ' '.join('%9.3f' % st['mean_log1p_cp10k'][g] for g in KEY)))
 A('')
-A('  检测率 pct_detected (%)')
+A('Detection rate pct_detected (%)')
 A('%-12s %8s | %s' % ('tissue', 'n_cells', ' '.join('%9s' % g for g in KEY)))
 for t in present:
     st = tissue_stats.get(t)
@@ -212,10 +212,10 @@ for t in present:
         A('%-12s %8d | %s' % (t, st['n_cells'],
                               ' '.join('%9.2f' % st['pct_detected'][g] for g in KEY)))
 
-# 4b. 按患者×组织（脂肪 marker 三联）
+# 4b. According to patient × tissue (fat marker triple)
 A('')
 A('=' * 78)
-A('4b. 按 患者×组织（ADIPOQ / PLIN1 / LEP 均值）')
+A('4b. by patient x tissue (mean ADIPOQ / PLIN1 / LEP)')
 A('=' * 78)
 A('%-6s %-12s %8s | %9s %9s %9s' % ('pat', 'tissue', 'n', 'ADIPOQ', 'PLIN1', 'LEP'))
 per_sample = {}
@@ -231,10 +231,10 @@ for p in sorted(set(patients), key=lambda x: int(x[1:])):
             st['mean_log1p_cp10k']['ADIPOQ'], st['mean_log1p_cp10k']['PLIN1'],
             st['mean_log1p_cp10k']['LEP']))
 
-# 4c. 与数据自带 L3 注释交叉（第三路验证）
+# 4c. Cross with the L3 annotations that come with the data (third way verification)
 A('')
 A('=' * 78)
-A('4c. 与数据自带 L3 细胞注释交叉验证（ADIPOQ 是否落在 adipocyte 类）')
+A('4c. Cross-validation with the L3 cell annotation that comes with the data (whether ADIPOQ falls into the adipocyte class)')
 A('=' * 78)
 l3_levels = sorted(set(ct_l3))
 A('%-34s %8s | %9s %9s %9s' % ('L3 annotation', 'n', 'ADIPOQ', 'PLIN1', 'FABP4'))
@@ -250,10 +250,10 @@ l3_rows.sort(key=lambda x: -x[2])
 for l3, n, a, pl, f4 in l3_rows:
     A('%-34s %8d | %9.3f %9.3f %9.3f' % (l3, n, a, pl, f4))
 
-# ---------- 5. 判决 ----------
+# ---------- 5. Decision ----------
 A('')
 A('=' * 78)
-A('5. 映射判决')
+A('5. Mapping judgment')
 A('=' * 78)
 def msym(t, g):
     st = tissue_stats.get(t)
@@ -271,7 +271,7 @@ for g in fat_marks:
     fatmax = max(v for k, v in vals.items() if k in ('nl', 'lipoma') and v is not None) if any(vals.get(k) is not None for k in ('nl', 'lipoma')) else None
     verdict[g] = {'by_tissue': vals, 'DDLPS-DD': dd, 'nl': nl, 'WDLPS': wdl, 'DDLPS-WD': wd}
     ok = (dd is not None and fatmax is not None and fatmax > dd)
-    A('%-8s nl=%.3f lipoma=%.3f WDLPS=%.3f WD=%.3f DD=%.3f sWD=%s DDK=%s  → 脂肪组织 > DD ? %s' % (
+    A('%-8s nl=%.3f lipoma=%.3f WDLPS=%.3f WD=%.3f DD=%.3f sWD=%s DDK=%s → adipose tissue > DD ? %s' % (
         g,
         vals.get('nl') if vals.get('nl') is not None else -1,
         vals.get('lipoma') if vals.get('lipoma') is not None else -1,
@@ -282,16 +282,16 @@ for g in fat_marks:
         ('%.3f' % vals['DDLPS-DDK']) if vals.get('DDLPS-DDK') is not None else '-',
         'YES' if ok else 'NO'))
 
-# 技术对照：housekeeping 应跨组织平坦
+# Technical comparison: housekeeping should be flat across organizations
 A('')
-A('  技术对照（housekeeping 跨组织变异，用于确认差异非测序深度伪影）：')
+A('Technical controls (housekeeping cross-tissue variation, used to confirm differences and non-sequencing depth artifacts):')
 for g in ['ACTB', 'GAPDH', 'B2M']:
     vals = [msym(t, g) for t in present if msym(t, g) is not None]
     if vals:
-        A('    %-6s 跨组织 mean=%.3f  min=%.3f  max=%.3f  极差=%.3f' %
+        A('%-6s cross-tissue mean=%.3f min=%.3f max=%.3f range=%.3f' %
           (g, np.mean(vals), min(vals), max(vals), max(vals) - min(vals)))
 
-# ---------- 6. 落盘 ----------
+# ---------- 6. write output ----------
 np.savez_compressed(OUT_NPZ,
                     symbols=np.array(sym_list),
                     expr=expr,
@@ -300,7 +300,7 @@ np.savez_compressed(OUT_NPZ,
                     tissues=tissue_arr,
                     l3=l3_arr)
 A('')
-A('已保存 marker 矩阵 → %s (%.1f MB)' % (os.path.basename(OUT_NPZ), os.path.getsize(OUT_NPZ) / 1048576))
+A('Saved marker matrix → %s (%.1f MB)' % (os.path.basename(OUT_NPZ), os.path.getsize(OUT_NPZ) / 1048576))
 
 rep = {'date': time.strftime('%Y-%m-%d'),
        'n_cells': n_cells, 'n_genes_panel': len(sym_list),
@@ -312,4 +312,4 @@ rep = {'date': time.strftime('%Y-%m-%d'),
        'verdict_fat_vs_dd': verdict}
 json.dump(rep, open(OUT_JSON, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 open(OUT_TXT, 'w', encoding='utf-8').write('\n'.join(log))
-A('报告 → %s' % OUT_TXT)
+A('Report → %s' % OUT_TXT)

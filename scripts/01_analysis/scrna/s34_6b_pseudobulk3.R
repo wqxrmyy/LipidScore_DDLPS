@@ -1,14 +1,14 @@
 ## =============================================================================
-##  S34 · 6B v4：GSVA（pseudobulk）——★ 剔除评分六基因以消除循环 + 双评分对照 + BH
+## S34 · 6B v4: GSVA (pseudobulk) - ★ Knock out scoring six genes to eliminate loops + double scoring control + BH
 ##  ---------------------------------------------------------------------------
-##  v3 的问题：① 评分六基因（SREBF1/SCD/HMGCR/ACLY/PPARG/FASN）本就属于 PPAR/脂肪酸/脂肪生成
-##              等通路基因集 → 与「通路活性 vs 评分」构成**定义性循环**；
-##            ② P3/P4 的相关用**同池内**评分自比，进一步放大循环；
-##            ③ 未做多重检验校正。
-##  本版：① gs_full 与 **gs_clean（逐集剔除评分六基因）** 并列报告，量化循环量级；
-##        ② 每个池同时对照「同池评分」与「肿瘤细胞（P1）评分」；
-##        ③ BH-FDR 校正。
-##  输出：_work/s34_6b_report.txt / fig6_data/pathway_*.csv
+## Problems with v3: ① The six scoring genes (SREBF1/SCD/HMGCR/ACLY/PPARG/FASN) belong to PPAR/fatty acid/lipogenesis
+## Equal pathway gene set → forms a **defining cycle** with "pathway activity vs score";
+## ② The relevant scores of P3/statistical review are compared with the scores in the pool to further amplify the cycle;
+## ③ No correction for multiple testing was performed.
+## This version: ① gs_full and **gs_clean (six genes are eliminated and scored episode by episode)** are reported side by side to quantify the magnitude of the cycle;
+## ② Each pool simultaneously compares the "same pool score" and "tumor cell (P1) score";
+## ③ BH-FDR correction.
+## Output: _work/s34_6b_report.txt/fig6_data/pathway_*.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(Seurat); library(Matrix); library(GSVA); library(msigdbr) })
@@ -27,7 +27,7 @@ A("=============================================================================
 obj <- readRDS(file.path(W, "s39_seurat.s6.rds")); md <- obj[[]]
 A("loaded: ", paste(dim(obj), collapse = " x "))
 
-## A-PPARG（逐基因跨细胞 z）
+## A-PPARG (gene-by-gene and across-cell z)
 G5 <- intersect(setdiff(SCORE6, "PPARG"), rownames(obj))
 M5 <- as.matrix(GetAssayData(obj, assay = "RNA", layer = "data")[G5, , drop = FALSE])
 md$score_noPPARG <- as.numeric(Matrix::colMeans(t(scale(t(M5)))))
@@ -35,7 +35,7 @@ A(sprintf("score_noPPARG: sd=%.4f  rho vs AUCell=%.4f", sd(md$score_noPPARG),
           cor(md$score_noPPARG, md$score_aucell, method = "spearman")))
 A("")
 
-## 通路集：full 与 clean（剔除评分六基因）
+## Pathway set: full and clean (six genes with deleted scores)
 h <- msigdbr(species = "Homo sapiens", collection = "H")
 k <- msigdbr(species = "Homo sapiens", collection = "C2", subcollection = "CP:KEGG_LEGACY")
 key <- grep("MTOR|PPAR|FATTY_ACID|OXIDATIVE|ADIPOCYTO|LIPID|INSULIN|GLYCOLYSIS", unique(k$gs_name), value = TRUE)
@@ -45,7 +45,7 @@ gs <- lapply(gs, unique)
 gs_clean <- lapply(gs, function(z) setdiff(z, SCORE6))
 gs_clean <- gs_clean[sapply(gs_clean, length) >= 5]
 lost <- unique(unlist(gs)) ; kept <- unique(unlist(gs_clean))
-A(sprintf("gene sets: full=%d  clean=%d（<5 基因者剔除 %d 集）| 并集 %d -> %d 基因",
+A(sprintf("gene sets: full=%d clean=%d (<5 genes will eliminate %d set) | Union set %d -> %d genes",
           length(gs), length(gs_clean), length(gs) - length(gs_clean), length(lost), length(kept)))
 A("")
 
@@ -60,7 +60,7 @@ smp <- md$sample
 present <- intersect(kept, rownames(obj))
 expr <- GetAssayData(obj, assay = "RNA", layer = "data")[present, , drop = FALSE]
 
-## 肿瘤细胞（P1）评分：所有池共用的「肿瘤端评分」
+## Tumor cell (P1) score: "tumor side score" shared by all pools
 tkeys <- unique(smp[pools$P1_tumor_all])
 tum_score <- sapply(tkeys, function(kk2) mean(md$score_aucell[pools$P1_tumor_all][smp[pools$P1_tumor_all] == kk2]))
 tum_score_np <- sapply(tkeys, function(kk2) mean(md$score_noPPARG[pools$P1_tumor_all][smp[pools$P1_tumor_all] == kk2]))
@@ -98,19 +98,19 @@ tab <- do.call(rbind, res_list)
 tab$q_tum <- p.adjust(tab$P_tum, "BH")
 tab$q_tum_noPP <- p.adjust(tab$P_tum_noPP, "BH")
 
-## 循环量级：同一通路 full vs clean 的 rho 差
+## Cycle magnitude: rho difference between full vs clean in the same channel
 cc <- cor(tab$rho_tum, tab$rho_tum_FULL, method = "spearman")
 A("")
 A("===============================================================================")
-A("-- A. 循环量级量化：剔除评分六基因前(full) vs 后(clean) 的同一通路 rho --")
+A("-- A. Quantification of cycle magnitude: eliminate the same pathway rho that scores six genes before (full) vs. after (clean) --")
 A("===============================================================================")
-A(sprintf("   rho(clean) 与 rho(full) 的 Spearman = %.3f  |  平均 |rho| full=%.3f -> clean=%.3f  |  平均降幅 %.3f",
+A(sprintf("Spearman of rho(clean) and rho(full) = %.3f | average |rho| full=%.3f -> clean=%.3f | average decrease %.3f",
           cc, mean(abs(tab$rho_tum_FULL)), mean(abs(tab$rho_tum)),
           mean(abs(tab$rho_tum_FULL)) - mean(abs(tab$rho_tum))))
 
 A("")
 A("===============================================================================")
-A("-- B. clean 通路活性 vs 肿瘤细胞评分（跨细胞室/去循环）--")
+A("-- B. clean pathway activity vs tumor-cell score (cross-compartment / circularity-free) --")
 A("===============================================================================")
 o <- order(-abs(tab$rho_tum))
 A(sprintf("%-14s %-46s %3s %9s %10s %10s %9s", "pool", "pathway", "n", "rho_tum", "P", "q(BH)", "rho_FULL"))
@@ -120,13 +120,13 @@ for (i in o[seq_len(min(30, nrow(tab)))])
 
 A("")
 sig <- tab[tab$q_tum < 0.05, ]
-A(sprintf("★ FDR<0.05 的通路：%d / %d", nrow(sig), nrow(tab)))
+A(sprintf("★ pathways with FDR<0.05: %d / %d", nrow(sig), nrow(tab)))
 if (nrow(sig)) for (i in seq_len(min(25, nrow(sig))))
   A(sprintf("  * %-14s %-46s rho=%+.3f P=%.3g q=%.3g (full rho=%+.3f)",
             sig$pool[i], sig$pathway[i], sig$rho_tum[i], sig$P_tum[i], sig$q_tum[i], sig$rho_tum_FULL[i]))
 
 A("")
-A("-- C. mTOR / PPAR 相关通路专项 --")
+A("-- C. mTOR / PPAR-related pathway panel --")
 sel <- grep("MTOR|PPAR|FATTY_ACID|OXIDATIVE|ADIPOCYTO", tab$pathway)
 ss <- tab[sel, ]; ss <- ss[order(ss$P_tum), ]
 A(sprintf("%-14s %-46s %3s %9s %10s %10s %9s", "pool", "pathway", "n", "rho_tum", "P", "q(BH)", "rho_FULL"))
@@ -135,7 +135,7 @@ for (i in seq_len(min(24, nrow(ss))))
             ss$pool[i], ss$pathway[i], ss$n[i], ss$rho_tum[i], ss$P_tum[i], ss$q_tum[i], ss$rho_tum_FULL[i]))
 
 A("")
-A("-- D. A-PPARG 敏感性（rho_tum_noPP，clean 集）--")
+A("-- D. A-PPARG sensitivity analysis (rho_tum_noPP, clean set) --")
 o2 <- order(-abs(tab$rho_tum_noPP))
 for (i in o2[seq_len(min(15, nrow(tab)))])
   A(sprintf("%-14s %-46s %3d %+9.4f %10.3g %9s",

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-S34 · v2：修正 ID 后的完整读数（含签名变体与逐组分）
+S34 · v2: Complete reads with corrected ID (including signature variants and component-by-component)
 ----------------------------------------------------
-修正：raw 用全部可比样本（n=50），偏相关用 complete-case（纯度+CN 齐备）
-      mTORC2 逐组分单基因 + 6 种签名变体（全报，不择优隐藏）
-输出：s34_nocontra_report.txt / s34_nocontra.json / fig6_data/mtorc2_sig_tcga.csv
+Correction: raw uses all comparable samples (n=50), and partial correlation uses complete-case (purity + CN)
+      mTORC2 component-by-gene single gene + 6 signature variants (all reported, no selective hiding)
+Output: s34_nocontra_report.txt/s34_nocontra.json/fig6_data/mtorc2_sig_tcga.csv
 """
 import os, csv, json, math
 import numpy as np
@@ -65,10 +65,10 @@ pur = {c: num(cli[c]['paper_purity']) for c in cc}
 cnc = {c: num(cli[c]['paper_CN.cluster']) for c in cc}
 
 L('=' * 100)
-L('S34 v2 · 修正基因 ID 后的完整读数（N1/N2/N3 裁定支撑）')
+L('S34 v2 · complete readouts after gene ID correction (support for N1/N2/N3 decisions)')
 L('=' * 100)
 L('')
-L('★ 口径修正（Ensembl REST symbol 反查；表见 s34_gene_ids.tsv）')
+L('★Convention correction (Ensembl REST symbol reverse check; see s34_gene_ids.tsv for the table)')
 for sym, old, new, actual in [
         ('RICTOR', 'ENSG00000133030', 'ENSG00000164327', 'MPRIP(chr17)'),
         ('MCM2', 'ENSG00000117748', 'ENSG00000073111', 'RPA2(chr1)'),
@@ -76,10 +76,10 @@ for sym, old, new, actual in [
         ('PRR5', 'ENSG00000186652', 'ENSG00000186654', 'PRG2(chr11)'),
         ('DEPTOR', 'ENSG00000155729', 'ENSG00000155792', 'KCTD18(chr2)'),
         ('LPAR1', 'ENSG00000198160', 'ENSG00000198121', 'MIER1(chr1)'),
-        ('MRC1', 'ENSG00000173593', 'ENSG00000260314', '（查无记录）')]:
-    L('   %-7s %s → **%s**   （旧 ID 实为 %s）' % (sym, old, new, actual))
+        ('MRC1', 'ENSG00000173593', 'ENSG00000260314', '(No record found)')]:
+    L('%-7s %s → **%s** (the old ID is actually %s)' % (sym, old, new, actual))
 L('')
-L('样本：与评分交集 n=%d | 缺纯度 %d | 缺 CN %d | complete-case n=%d'
+L('Sample: Intersection with score n=%d | Missing purity %d | Missing CN %d | complete-case n=%d'
   % (len(base), n_pur_miss, n_cn_miss, len(cc)))
 
 x50 = {c: score[c] for c in base}
@@ -106,15 +106,15 @@ def partial(sym_or_vec):
     t = r * math.sqrt(d / (1 - r * r))
     return r, 2 * stats.t.sf(abs(t), d)
 
-# ---------------- A. 单基因（含旧 ID 对照）----------------
+# ---------------- A. Single gene (including old ID control) ----------------
 L('')
-L('-- A. 评分 A ↔ 轴基因（raw n=%d；偏相关 complete-case n=%d）--' % (len(base), len(cc)))
-L('%-18s %-20s %9s %10s %20s' % ('符号', 'ENSG', 'raw r', 'P', 'adj 纯度+CN+增殖'))
+L('-- A. Score A ↔ axis gene (raw n=%d; partial correlation complete-case n=%d) --' % (len(base), len(cc)))
+L('%-18s %-20s %9s %10s %20s' % ('symbol', 'ENSG', 'raw r', 'P', 'adj purity+CN+proliferation'))
 L('-' * 84)
 single = {}
 order = ['RICTOR', 'MPRIP', 'MTOR', 'CD36', 'PPARG', 'FABP4', 'ADIPOQ',
          'MAPKAP1', 'MLST8', 'PRR5', 'PRR5L', 'DEPTOR', 'AKT1', 'SGK1', 'NDRG1', 'PRKCA', 'RPTOR']
-tag = {'MPRIP': '★MPRIP（旧ID实际）', 'PPARG': 'PPARG（循环）'}
+tag = {'MPRIP': '★MPRIP (old ID actual)', 'PPARG': 'PPARG (loop)'}
 for s in order:
     if s not in EM:
         continue
@@ -125,14 +125,14 @@ for s in order:
     single[s] = {'ensg': IDS.get(s), 'raw_r': round(float(r), 4), 'raw_p': float(p),
                  'adj_r': round(float(ar), 4), 'adj_p': round(float(ap), 5)}
 
-# ---------------- B. 签名变体（全报）----------------
+# ---------------- B. Signature Variation (Full Report) ----------------
 SIG = {
-    'S1_RICTOR单基因':        ['RICTOR'],
-    'S2_mTORC2实体4基因':     ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L'],
-    'S3_实体+MLST8+DEPTOR':   ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L', 'MLST8', 'DEPTOR'],
-    'S4_S3+下游读出':         ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L', 'MLST8', 'DEPTOR', 'SGK1', 'NDRG1', 'PRKCA'],
-    'S5_仅下游读出4基因':     ['SGK1', 'NDRG1', 'PRKCA', 'AKT1'],
-    'S6_RICTOR+下游读出':     ['RICTOR', 'SGK1', 'NDRG1', 'PRKCA'],
+    'S1_RICTOR single gene':        ['RICTOR'],
+    'S2_mTORC2 entity 4 gene':     ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L'],
+    'S3_entity+MLST8+DEPTOR':   ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L', 'MLST8', 'DEPTOR'],
+    'S4_S3+ downstream readout':         ['RICTOR', 'MAPKAP1', 'PRR5', 'PRR5L', 'MLST8', 'DEPTOR', 'SGK1', 'NDRG1', 'PRKCA'],
+    'S5_Downstream readout 4 genes only':     ['SGK1', 'NDRG1', 'PRKCA', 'AKT1'],
+    'S6_RICTOR+Downstream Readout':     ['RICTOR', 'SGK1', 'NDRG1', 'PRKCA'],
 }
 def zmean(genes):
     G = [g for g in genes if g in EM]
@@ -141,13 +141,13 @@ def zmean(genes):
     return Z.mean(1), G
 
 L('')
-L('-- B. mTORC2 多基因签名变体（全部报告，不择优隐藏）--')
-L('%-22s %-34s %9s %10s %20s %14s' % ('签名', '组成', 'raw r', 'P', 'adj 纯度+CN+增殖', '留一法'))
+L('-- B. mTORC2 multi-gene signature variants (report all, do not hide the best) --')
+L('%-22s %-34s %9s %10s %20s %14s' % ('sign', 'composition', 'raw r', 'P', 'adj purity+CN+proliferation', 'Leave one out'))
 L('-' * 116)
 sig = {}
 for nm, genes in SIG.items():
     sv, G = zmean(genes)
-    # raw on base: 用 EM 全样本（签名值只在 cc 上算 → 用 cc 的 raw，标注）
+    # raw on base: use EM full sample (signature value is only counted on cc → use cc's raw, label)
     r, p = stats.pearsonr(xcc, sv)
     ar, ap = partial(sv)
     loo = []
@@ -155,7 +155,7 @@ for nm, genes in SIG.items():
         m = np.ones(len(cc), bool); m[i] = False
         rr, _ = stats.pearsonr(xcc[m], sv[m]); loo.append(rr)
     L('%-22s %-34s %+9.4f %10.3g %20s %14s' %
-      (nm, ('%d基因:' % len(G)) + ','.join(G), r, p, '%+.4f (P=%.3g)' % (ar, ap),
+      (nm, ('%dgene:' % len(G)) + ','.join(G), r, p, '%+.4f (P=%.3g)' % (ar, ap),
        '[%.2f,%.2f]' % (min(loo), max(loo))))
     sig[nm] = {'genes': G, 'raw_r': round(float(r), 4), 'raw_p': float(p),
                'adj_r': round(float(ar), 4), 'adj_p': round(float(ap), 5),
@@ -164,12 +164,12 @@ for nm, genes in SIG.items():
 
 best_sig = max(sig, key=lambda k: sig[k]['adj_r'])
 L('')
-L('   ★ 偏相关后最强签名 = %s （adj r=%+.4f, P=%.3g；单基因 RICTOR = %+.4f, P=%.3g）'
+L('★ Strongest signature after partial correlation = %s (adj r=%+.4f, P=%.3g; single gene RICTOR = %+.4f, P=%.3g)'
   % (best_sig, sig[best_sig]['adj_r'], sig[best_sig]['adj_p'],
      single['RICTOR']['adj_r'], single['RICTOR']['adj_p']))
-L('   → 结论：**签名不优于单基因 RICTOR**（多基因平均把 mTORC2 特异信号与共享组分噪声混合）')
+L('→ Conclusion: **signature is no better than single-gene RICTOR** (multigene averaging mixes mTORC2-specific signal with shared component noise)')
 
-# 写出
+# write out
 outp = os.path.join(FIGD, 'mtorc2_sig_tcga.csv')
 with open(outp, 'w', encoding='utf-8-sig', newline='') as fh:
     w = csv.writer(fh)
@@ -181,12 +181,12 @@ with open(outp, 'w', encoding='utf-8-sig', newline='') as fh:
             row.append(EM[g][c] if g in EM else '')
         row += [prol[c], pur[c], cnc[c]]
         w.writerow(row)
-L('写出: %s（%d 行）' % (outp, len(cc)))
+L('Write: %s (line %d)' % (outp, len(cc)))
 
-# ---------------- C. 效力 ----------------
+# ---------------- C. Effectiveness ----------------
 L('')
 L('=' * 100)
-L('C. 效力分析：区分「阴性」与「矛盾」')
+L('C. Efficacy analysis: Distinguish between "negative" and "contradictory"')
 L('=' * 100)
 def sp_mde(n):
     se = 1.0 / math.sqrt(n - 3)
@@ -196,42 +196,42 @@ def sp_ci(r, n):
     z = math.atanh(max(-0.999999, min(0.999999, r)))
     return math.tanh(z - Z95 * se), math.tanh(z + Z95 * se)
 
-L('-- C1. Spearman 检出下限 --')
-L('%6s %18s %18s' % ('n', '临界|rho|(a=.05)', 'MDE |rho|(power=.80)'))
+L('-- C1. Spearman lower detection limit --')
+L('%6s %18s %18s' % ('n', 'critical|rho|(a=.05)', 'MDE |rho|(power=.80)'))
 for n in [19, 27, 31, 50]:
     c, m = sp_mde(n)
     L('%6d %18.3f %18.3f' % (n, c, m))
 
 REF = 0.3836
 L('')
-L('-- C2. 取样级（n=27）观测值的 95' + '%' + 'CI 是否覆盖参照效应 %+.4f --' % REF)
-L('%-42s %9s %9s %22s %12s' % ('对比', 'rho', 'P', '95% CI', '覆盖参照'))
+L('-- C2. 95 of observations at sampling level (n=27)' + '%' + 'Whether CI covers the reference effect %+.4f --' % REF)
+L('%-42s %9s %9s %22s %12s' % ('contrast', 'rho', 'P', '95% CI', 'Override reference'))
 L('-' * 100)
-N27 = [('肿瘤评分 vs 巨噬 PPARG', 0.3836, 0.0482),
-       ('肿瘤评分 vs 巨噬 M2 样打分', 0.0818, 0.684),
-       ('肿瘤评分 vs 巨噬 CD36', 0.0354, 0.861),
-       ('肿瘤评分 vs 巨噬 RICTOR', 0.1466, 0.466),
-       ('A−PPARG 评分 vs 巨噬 CD36', -0.3547, 0.0701)]
+N27 = [('Tumor Score vs Macrophage PPARG', 0.3836, 0.0482),
+       ('Tumor score vs macrophage M2-like score', 0.0818, 0.684),
+       ('Tumor Score vs Macrophage CD36', 0.0354, 0.861),
+       ('Tumor Score vs Macrophage RICTOR', 0.1466, 0.466),
+       ('A−PPARG score vs macrophage CD36', -0.3547, 0.0701)]
 b2 = []
 for nm, r, p in N27:
     lo, hi = sp_ci(r, 27)
     cov = bool(lo <= REF <= hi)
-    L('%-42s %+9.4f %9.4f   [%+.3f, %+.3f] %12s' % (nm, r, p, lo, hi, '✓ 覆盖' if cov else '✗ 不覆盖'))
+    L('%-42s %+9.4f %9.4f   [%+.3f, %+.3f] %12s' % (nm, r, p, lo, hi, '✓ Coverage' if cov else '✗ Not covered'))
     b2.append({'pair': nm, 'rho': r, 'p': p, 'ci95': [round(lo, 4), round(hi, 4)], 'covers_ref': cov})
 
 E = 23
 mde_hr = math.exp((Z95 + Z80) / math.sqrt(E))
 L('')
-L('-- C3. Cox 检出下限（HR per 1 SD）--')
-L('   事件 E=%d -> MDE HR = %.3f /SD' % (E, mde_hr))
+L('-- C3. Cox detection limit (HR per 1 SD) --')
+L('   events E=%d -> MDE HR = %.3f /SD' % (E, mde_hr))
 cd36 = np.array([EM['CD36'][c] for c in cc], float)
 sd36 = float(cd36.std(ddof=1))
 L('')
-L('-- C4. CD36 单变量 HR 尺度换算（log2CPM SD=%.4f）--' % sd36)
-for lab, hu, lu, hui in [('（旧，用错配增殖指数）', 1.079, 0.884, 1.318)]:
+L('-- C4. CD36 univariate HR scale conversion (log2CPM SD=%.4f) --' % sd36)
+for lab, hu, lu, hui in [('(Old, use mismatch proliferation index)', 1.079, 0.884, 1.318)]:
     L('   %s per-1-unit %.3f [%.3f, %.3f] -> per-SD %.3f [%.3f, %.3f]'
       % (lab, hu, lu, hui, hu ** sd36, lu ** sd36, hui ** sd36))
-L('   方向 per-SD = %.3f > 1 -> 与已发表论文同向（高 CD36 预后更差）' % (1.079 ** sd36))
+L('Direction per-SD = %.3f > 1 -> Same direction as published papers (high CD36 is associated with worse prognosis)' % (1.079 ** sd36))
 
 json.dump({'n_base': len(base), 'n_cc': len(cc),
            'single': single,
@@ -242,4 +242,4 @@ json.dump({'n_base': len(base), 'n_cc': len(cc),
           open(os.path.join(W, 's34_nocontra.json'), 'w', encoding='utf-8'),
           ensure_ascii=False, indent=1)
 open(LOG, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-print('\n[写出]', LOG)
+print('\n[written]', LOG)

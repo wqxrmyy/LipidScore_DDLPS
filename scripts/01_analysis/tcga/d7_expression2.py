@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D7 第二步（修正版）：把 MDM2 及相关基因按 Ensembl ID 定位，检验与评分的关联。"""
+"""D7 Step 2 (revised version): Locate MDM2 and related genes according to Ensembl ID, and test the correlation with the score."""
 import os, json, csv, math
 import numpy as np, pyreadr
 from scipy import stats
@@ -36,7 +36,7 @@ for fn in ['TCGA_LPS_real_log2cpm.rds', 'TCGA_6genes_expr.rds']:
     idx = [str(i) for i in df.index]
     cols = [str(c) for c in df.columns]
     out = {'shape': list(df.shape), 'n_col_samples_matched': sum(1 for c in cols if c in score)}
-    # 基因定位
+    # gene mapping
     loc = {}
     for g, e in ENS.items():
         hit = None

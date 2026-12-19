@@ -1,4 +1,4 @@
-# 核对注释 barcodes 文件的实际列定义（grade 列异常专项）
+# Check the actual column definitions of the commented barcodes file (grade column exception specialization)
 import gzip, os, collections
 
 G = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work", "gse221493")
@@ -17,15 +17,15 @@ w = open(OUT, 'w', encoding='utf-8')
 def p(s=''):
     print(s); w.write(s + '\n')
 
-p('== 注释 barcodes 列定义核对 ==')
-p('文件: %s' % os.path.basename(f))
-p('行数(前 300000 取样): %d   列数: %d' % (len(L), ncol))
+p('== Comment barcodes column definition check ==')
+p('File: %s' % os.path.basename(f))
+p('Number of rows (first 300000 samples): %d Number of columns: %d' % (len(L), ncol))
 p('')
-p('--- 前 3 行原文 ---')
+p('--- First 3 lines of original text ---')
 for i in range(3):
     p('L%d  %s' % (i, ' | '.join(L[i])))
 p('')
-p('--- 逐列取值统计 ---')
+p('--- Column-by-column value statistics ---')
 for c in range(ncol):
     vals = [r[c] for r in L if len(r) > c]
     cnt = collections.Counter(vals)
@@ -33,8 +33,8 @@ for c in range(ncol):
     p('col%-3d uniq=%-7d top: %s' % (c + 1, len(cnt),
       ', '.join('%s(%d)' % (k, v) for k, v in top)))
 p('')
-p('--- 与 Step 3 metadata 列对照 ---')
-p('Step 3 metadata 里的列名顺序: orig.ident, nCount_RNA, nFeature_RNA, patient, tissue,')
+p('--- Compare with Step 3 metadata column ---')
+p('Step 3 The order of column names in metadata: orig.ident, nCount_RNA, nFeature_RNA, patient, tissue,')
 p('                            site, grade, L1, L2, L3, umap1, umap2, percent.mt, percent.hb')
 w.close()
 print('\nwrote ->', OUT)

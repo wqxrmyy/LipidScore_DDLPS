@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""D11 · 在独立队列 GSE221492（bulk LPS atlas, 53 样本/41 患者）复现
-① 评分公式（6 基因 z 分均值，逐队列计算）
-② B-P5 自检：评分对 WD/DD 的判别 AUC（配对 + 非配对）
-③ A′ 复现：评分 vs 12q 扩增子成员（MDM2/FRS2/CDK4/HMGA2）表达剂量
-④ 评分与 CD36 / 免疫标志 CD8A 的关联
-⑤ 分量基因各自的 DD-vs-WD 效应（评分是否内部一致）
+"""D11 · Recurred in independent cohort GSE221492 (bulk LPS atlas, 53 samples/41 patients)
+① Scoring formula (mean z-score of 6 genes, calculated on a cohort-by-cohort basis)
+② B-P5 self-test: AUC (paired + non-paired) of scoring WD/DD
+③ A′ recurrence: score vs 12q amplicon member (MDM2/FRS2/CDK4/HMGA2) expression dose
+④ Correlation between score and CD36/immune marker CD8A
+⑤ The DD-vs-WD effect of each component gene (whether the scores are internally consistent)
 """
 import os, gzip, csv, json, math
 import numpy as np
@@ -17,7 +17,7 @@ EXTRA = ['MDM2', 'FRS2', 'CDK4', 'HMGA2', 'CD36', 'CD8A']
 WANT = GENES + EXTRA
 rep = {}
 
-# ---------- 读矩阵 ----------
+# ---------- Read matrix ----------
 samples, mat = None, {}
 with gzip.open(GZ, 'rt', encoding='utf-8', errors='ignore') as f:
     hdr = f.readline().rstrip('\n').split('\t')
@@ -33,7 +33,7 @@ rep['n_samples'] = len(samples)
 rep['genes_found'] = sorted(mat.keys())
 rep['genes_missing'] = [g for g in WANT if g not in mat]
 
-# ---------- 标签解析 ----------
+# ---------- Tag parsing ----------
 def parse(s):
     b = s.split('_')
     pid = b[0].lstrip('Pp')
@@ -48,7 +48,7 @@ lib = None
 for g in mat:
     lib = mat[g] * 0 + 1
     break
-# 需要全矩阵算 library size —— 重新扫一遍求列和
+# Need to calculate the library size of the entire matrix - scan it again to find the column sum
 colsum = np.zeros(len(samples))
 with gzip.open(GZ, 'rt', encoding='utf-8', errors='ignore') as f:
     f.readline()
@@ -76,7 +76,7 @@ def score_from(genes, mask):
 
 
 def auc(x1, x0):
-    """AUC + Mann-Whitney U + 精确/正态 p"""
+    """AUC + Mann-Whitney U + exact/normal p"""
     x1 = np.asarray(x1, float); x0 = np.asarray(x0, float)
     x1 = x1[~np.isnan(x1)]; x0 = x0[~np.isnan(x0)]
     n1, n0 = len(x1), len(x0)
@@ -104,27 +104,27 @@ def comp(x1, x0):
 idx = {m['sample']: i for i, m in enumerate(meta)}
 lab = np.array([m['label'] for m in meta])
 
-# ================= ② B-P5 自检 =================
+# ================= ② B-P5 self-test =================
 b5 = {}
-# 情形 1：z 在全部 53 样本内计算
+# Case 1: z is calculated over all 53 samples
 sc_all = score_from(GENES, np.ones(len(samples), bool))
 rep['score_all53'] = {m['sample']: round(float(sc_all[i]), 4) for i, m in enumerate(meta)}
 
-# 严格 DDLPS 成分对比：DDLPS_DD vs DDLPS_WD（z 在全部样本内）
+# Rigorous DDLPS composition comparison: DDLPS_DD vs DDLPS_WD (z within full sample)
 mA = np.isin(lab, ['DDLPS_DD']); mB = np.isin(lab, ['DDLPS_WD'])
 b5['DD_vs_WD_DDLPS_specimens'] = {'auc': auc(sc_all[mA], sc_all[mB]), 'compare': comp(sc_all[mA], sc_all[mB])}
 
-# 广义：DD vs 所有 WD 型（DDLPS_WD + DDLPS_sWD + WDLPS）
+# Generalized: DD vs all WD types (DDLPS_WD + DDLPS_sWD + WDLPS)
 mW = np.isin(lab, ['DDLPS_WD', 'DDLPS_sWD', 'WDLPS'])
 b5['DD_vs_anyWD'] = {'auc': auc(sc_all[mA], sc_all[mW]), 'compare': comp(sc_all[mA], sc_all[mW])}
 
-# 对照：DD vs 脂肪瘤/正常脂肪
+# Control: DD vs lipoma/normal fat
 for ctrl in ['lipoma', 'peritumoral_fat', 'Hibernoma']:
     mc = np.isin(lab, [ctrl])
     if mc.sum() >= 2:
         b5[f'DD_vs_{ctrl}'] = {'auc': auc(sc_all[mA], sc_all[mc]), 'compare': comp(sc_all[mA], sc_all[mc])}
 
-# 情形 2：z 只在 DDLPS 标本内计算（更贴近 TCGA 口径：TCGA 也是 DDLPS-only 队列）
+# Case 2: z is calculated only within DDLPS samples (closer to TCGA convention: TCGA is also a DDLPS-only cohort)
 mD = np.isin(lab, ['DDLPS_DD', 'DDLPS_WD', 'DDLPS_sWD'])
 sc_ddlps = np.full(len(samples), np.nan)
 sc_ddlps[mD] = score_from(GENES, mD)
@@ -135,7 +135,7 @@ b5['z_within_DDLPS_only'] = {
                   if np.isin(lab, ['DDLPS_sWD']).sum() >= 2 else None),
 }
 
-# 配对分析（8 对严格 WD/DD 同患者）
+# Paired analysis (8 pairs of patients with strict WD/DD)
 pairs = {}
 for m in meta:
     pairs.setdefault(m['patient'], {})[m['label']] = m['sample']
@@ -165,7 +165,7 @@ if len(pa) >= 3:
                                      'wilcoxon_p': round(float(wp2), 6)}
 rep['B5_selfcheck'] = b5
 
-# ================= ③ A′ 复现（12q 剂量）=================
+# ================= ③ A′ recurrence (12q dose) =================
 def cor(a, b, method='spearman'):
     m = ~(np.isnan(a) | np.isnan(b))
     a, b = a[m], b[m]
@@ -178,14 +178,14 @@ def cor(a, b, method='spearman'):
 
 
 repr_ = {}
-# 全 53 样本内
+# All 53 samples included
 for g in EXTRA:
     repr_[g] = {'all53': {'spearman': cor(sc_all, l2cpm[g]), 'pearson': cor(sc_all, l2cpm[g], 'pearson')},
                 'DDLPS_only': {'spearman': cor(sc_ddlps, l2cpm[g]),
                                'pearson': cor(sc_ddlps, l2cpm[g], 'pearson')}}
 rep['Aprime_replication'] = repr_
 
-# ================= ⑤ 分量基因各自的 DD-vs-WD 效应 =================
+# ================= ⑤ DD-vs-WD effect of each component gene =================
 comp_genes = {}
 for g in GENES + ['CD36', 'CD8A']:
     if g not in l2cpm: continue
@@ -199,7 +199,7 @@ for g in GENES + ['CD36', 'CD8A']:
                      'auc_DD_vs_WD': auc(dd, wd)['auc']}
 rep['component_gene_DD_vs_WD'] = comp_genes
 
-# 评分分量内部一致性（在 DDLPS 标本内）
+# Internal consistency of scoring components (within DDLPS specimens)
 cons = {}
 for i in range(len(GENES)):
     for j in range(i + 1, len(GENES)):

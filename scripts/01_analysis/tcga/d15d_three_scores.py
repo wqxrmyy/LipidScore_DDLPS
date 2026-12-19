@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""三套「脂代谢评分」来源的相互核对
-  A = data/raw/TCGA_Score.csv                     ['Score']            （审计链 d7/d11/d12 使用）
-  B = data/results/02_feature_scores_37genes.csv  ['Lipid_Metabolism_Score'] (50 行)
-  C = data/results/02_feature_scores.csv          ['Lipid_Metabolism_Score'] (253 行) ← 手稿全部图脚本使用
+"""Cross-checking of three sources of "lipid metabolism score"
+  A = data/raw/TCGA_Score.csv ['Score'] (used by audit chain d7/d11/d12)
+  B = data/results/02_feature_scores_37genes.csv ['Lipid_Metabolism_Score'] (50 lines)
+  C = data/results/02_feature_scores.csv ['Lipid_Metabolism_Score'] (line 253) ← The script used by all figures in the manuscript
 """
 import os, csv, json
 import numpy as np
@@ -53,7 +53,7 @@ cmp(A, B, 'A_TCGA_Score__vs__B_37genes')
 cmp(A, C, 'A_TCGA_Score__vs__C_feature_scores')
 cmp(B, C, 'B_37genes__vs__C_feature_scores')
 
-# 是否只是线性变换
+# Is it just a linear transformation?
 for nm, (x, y) in {'A_vs_C': (A, C), 'A_vs_B': (A, B), 'B_vs_C': (B, C)}.items():
     a = np.array([x[k] for k in common]); b = np.array([y[k] for k in common])
     sl, ic = np.polyfit(a, b, 1)
@@ -61,7 +61,7 @@ for nm, (x, y) in {'A_vs_C': (A, C), 'A_vs_B': (A, B), 'B_vs_C': (B, C)}.items()
     rep.setdefault('linear_fit', {})[nm] = {'slope': round(float(sl), 5),
                                             'intercept': round(float(ic), 5), 'r2': round(float(r2), 6)}
 
-# C 的 253 行里有多少是非 TCGA / 非 DDLPS
+# How many of the 253 lines of C are non-TCGA/non-DDLPS
 rows = list(csv.DictReader(open(os.path.join(RES, '02_feature_scores.csv'), encoding='utf-8-sig')))
 key = list(rows[0].keys())[0]
 rep['C_index_col_name'] = key

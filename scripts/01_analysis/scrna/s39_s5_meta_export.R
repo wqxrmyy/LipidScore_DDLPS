@@ -1,12 +1,12 @@
-## Step 5 前置：从 s4.rds 导出 metadata，供粒度诊断（Python 侧）使用
+## Step 5 Preparation: Export metadata from s4.rds for granular diagnosis (Python side)
 suppressPackageStartupMessages({ library(Seurat) })
 options(future.globals.maxSize = 8000 * 1024^2)
-plan("sequential")   # Windows 铁律：并行在 2GB 级对象上会崩且更慢
+plan("sequential")   # Windows iron law: Parallelism breaks down and becomes slower on 2GB objects
 
 p <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s39_seurat.s4.rds")
 obj <- readRDS(p)
 
-cat("=== 对象 ===\n")
+cat("=== Objects ===\n")
 cat("class:", paste(class(obj), collapse=","), "\n")
 cat("dim:", paste(dim(obj), collapse=" x "), "\n")
 
@@ -14,17 +14,17 @@ md <- obj@meta.data
 cat("meta ncol =", ncol(md), " nrow =", nrow(md), "\n")
 cat("meta cols:", paste(colnames(md), collapse=" | "), "\n")
 
-# reductions 是否含 harmony
+# Does reductions contain harmony?
 cat("reductions:", paste(names(obj@reductions), collapse=" | "), "\n")
 
-# 候选粒度列
+# Candidate granularity column
 cand <- c("patient","tissue","site","subtype_code","L1","L2","L3",
           "celltype_L1","celltype_L2","celltype_L3","grade",
           "percent.mt","nFeature_RNA","nCount_RNA")
 keep <- intersect(cand, colnames(md))
 cat("keep:", paste(keep, collapse=" | "), "\n")
 
-# 对疑似粒度列做唯一值统计
+# Perform unique value statistics on suspected granularity columns
 for (k in keep) {
   v <- md[[k]]
   if (is.numeric(v)) {

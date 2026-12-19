@@ -6,6 +6,6 @@ for (m in methods(RunHarmony)) {
   cat("\n[", m, "]\n", sep = "")
   if (!is.null(f)) print(names(f)) else cat("  <no formals>\n")
 }
-cat("\n--- harmony 版本 & 顶层函数 ---\n")
+cat("\n--- harmony version & top-level functions ---\n")
 print(packageVersion("harmony"))
 cat("exports:", paste(sort(getNamespaceExports("harmony")), collapse = ", "), "\n")

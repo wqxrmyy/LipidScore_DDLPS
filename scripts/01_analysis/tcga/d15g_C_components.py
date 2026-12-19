@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""手稿评分 C 的分量一致性：FASN/SREBF1 的「负贡献」问题在 C 上是否也存在？
-同时给出 C 与 6 个分量基因、以及脂代谢相关基因的相关，用于判断 C 的构造偏向。
+"""Component consistency of the manuscript score C: Does the "negative contribution" problem of FASN/SREBF1 also exist in C?
+At the same time, the correlation between C and 6 component genes and lipid metabolism-related genes is given to determine the structural bias of C.
 """
 import os, csv, json
 import numpy as np, pyreadr
@@ -48,7 +48,7 @@ for g, v in vals.items():
               'vs_C': {'r': round(float(rc), 4), 'p': round(float(pc), 6)}}
 rep['component_vs_score'] = out
 
-# C 是否为「上调和/下调」方向：C 与 A 的符号一致率
+# Whether C is in the direction of "up-regulation and/or down-regulation": the sign consistency rate of C and A
 rep['sign_agreement_A_C'] = round(float(np.mean(np.sign(a - a.mean()) == np.sign(c - c.mean()))), 4)
 rep['corr_A_C'] = {'pearson': round(float(stats.pearsonr(a, c)[0]), 4),
                    'spearman': round(float(stats.spearmanr(a, c)[0]), 4)}

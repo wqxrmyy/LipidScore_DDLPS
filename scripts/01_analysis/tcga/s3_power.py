@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
 """
-S3 · 效力分析：n=50（23 例死亡事件）下可检出的最小自然间接效应（MDIE）
+S3 · Power analysis: Minimum detectable natural indirect effect (MDIE) at n=50 (23 deaths)
 --------------------------------------------------------------------------
-回答的问题：手稿 3.6 断言 "neither of these genes was a significant mediator"。
-本脚本量化该阴性结论的可排除范围——即在 n=50 / 23 事件的条件下，
-bootstrap 中介分析实际能够检出多大的间接效应。
+Question answered: The manuscript 3.6 asserts that "neither of these genes was a significant mediator".
+This script quantifies the range of exclusions for this negative conclusion - that is, given n=50 / 23 events,
+How large of an indirect effect can bootstrap mediation analysis actually detect.
 
-设计：
-  · 暴露 X（脂质评分，z 化）与随访/删失结构取自真实 TCGA-SARC 数据
-  · a 路径固定为实测值（评分->介质的标准化斜率），残余方差按实测 R^2 标定
-  · 在真实 NIE 值网格上模拟：M = a*X + sqrt(1-a^2)*N(0,1)
+design:
+  · Exposure
+  · The path a is fixed to the measured value (score->standardized slope of the medium), and the residual variance is calibrated according to the measured R^2
+  · Simulate on a grid of real NIE values: M = a*X + sqrt(1-a^2)*N(0,1)
                                 h(t) = lam * exp(c'*X + b*M),  b = NIE/a
-    c' 取 c_obs - NIE（对数风险尺度可加近似）
-  · 删失时间由实测删失个体随访时间重抽样得到，lam 二分校准使事件率≈46%
-  · 每个重复运行与手稿相同的 bootstrap（百分位法）检验，记录 CI 是否含 0
-  · power = CI 排除 0 的比例；80% 效力对应的 NIE 即 MDIE
+    c' takes c_obs - NIE (additive approximation of logarithmic risk scale)
+  · Censoring time is obtained by resampling the measured follow-up time of censored individuals, and lam dichotomous calibration makes the event rate ≈ 46%
+  · Each replicate runs the same bootstrap test as the manuscript and records whether the CI contains 0
+  · power = CI excludes the proportion of 0; the NIE corresponding to 80% power is MDIE
 
-用法：python s3_power.py PPARG  (或 CD36)
+Usage: python s3_power.py PPARG (or CD36)
 """
 import sys
 import os
@@ -31,12 +31,12 @@ from s3_mediation import load_data, ols_fit, cox_fit, pct_ci
 OUT = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")
 SEED = 20260917
 
-GRID = [0.2, 0.4, 0.6, 0.8, 1.0, 1.3]      # 真实 NIE（log-hazard 尺度）
-NREP = 300                                  # 每个网格点模拟重复数
-NBOOT = 200                                 # 每次重复内的 bootstrap 次数
+GRID = [0.2, 0.4, 0.6, 0.8, 1.0, 1.3]      # True NIE (log-hazard scale)
+NREP = 300                                  # Number of simulated repetitions per grid point
+NBOOT = 200                                 # Number of bootstraps within each iteration
 
 
-# ------------------------------------------------------------------ 工具
+# ------------------------------------------------------------------ tool
 def mediation_point(X, M, t, d, beta0=None):
     ab, _ = ols_fit(M, X[:, None])
     a = ab[1]
@@ -48,7 +48,7 @@ def mediation_point(X, M, t, d, beta0=None):
 
 
 def boot_detect(X, M, t, d, nboot, rng, beta0=None):
-    """返回 (nie_hat, 是否检出, c_hat)。"""
+    """Return (nie_hat, whether to check out, c_hat)."""
     a, b, c, cp = mediation_point(X, M, t, d, beta0)
     nie = a * b
     n = len(X)
@@ -69,16 +69,16 @@ def boot_detect(X, M, t, d, nboot, rng, beta0=None):
 
 
 def simulate_once(args):
-    """单次模拟重复：返回 (是否检出, 实际总效应 c_hat)。"""
+    """Single simulation repetition: return (whether detected, actual total effect c_hat)."""
     (seed, X, a_obs, c_obs, lam, cens_pool, nie_target, nboot) = args
     rng = np.random.default_rng(seed)
     n = len(X)
     b = nie_target / a_obs
     cp = c_obs - nie_target
-    # 介质
+    # medium
     resid_sd = np.sqrt(max(1.0 - a_obs ** 2, 1e-6))
     M = a_obs * X + resid_sd * rng.standard_normal(n)
-    # 生存
+    # Survive
     eta = cp * X + b * M
     T = rng.exponential(1.0 / (lam * np.exp(eta)))
     C = rng.choice(cens_pool, size=n, replace=True)
@@ -91,7 +91,7 @@ def simulate_once(args):
 
 
 def calibrate_lambda(X, a_obs, c_obs, nie_target, cens_pool, target=0.46, seed=0):
-    """二分校准基线风险，使模拟事件率 ≈ target。"""
+    """Dichotomize the baseline risk so that the simulated event rate ≈ target."""
     rng = np.random.default_rng(seed)
     n = len(X)
     b = nie_target / a_obs
@@ -120,7 +120,7 @@ def calibrate_lambda(X, a_obs, c_obs, nie_target, cens_pool, target=0.46, seed=0
     return float(np.sqrt(lo * hi))
 
 
-# ------------------------------------------------------------------ 主流程
+# ------------------------------------------------------------------ Main process
 def main(mediator):
     df = load_data()
     t = df["time"].values.astype(float)
@@ -133,10 +133,10 @@ def main(mediator):
     a_obs, b_obs, c_obs, cp_obs = mediation_point(X, M, t, d)
     cens_pool = t[d == 0]
     print("=" * 74)
-    print("效力分析 · 介质 = %s" % mediator)
-    print("  n=%d  事件=%d  实测 a=%.4f  b=%.4f  c=%.4f  NIE=%.4f"
+    print("Potency Analysis · Medium = %s" % mediator)
+    print("n=%d event=%d actual measurement a=%.4f b=%.4f c=%.4f NIE=%.4f"
           % (n, int(d.sum()), a_obs, b_obs, c_obs, a_obs * b_obs))
-    print("  删失个体随访池: %d 例, 中位 %.0f 天" % (len(cens_pool), np.median(cens_pool)))
+    print("Censored individual follow-up pool: %d cases, median %.0f days" % (len(cens_pool), np.median(cens_pool)))
 
     results = []
     for nie in GRID:
@@ -165,11 +165,11 @@ def main(mediator):
         }
         results.append(rec)
         print("  NIE_true=%.2f (b=%.3f, HR=%.2f)  power=%.3f  "
-              "实测 c_hat=%.3f  PM=%.0f%%  [%.0fs]"
+              "Actual measurement c_hat=%.3f PM=%.0f%% [%.0fs]"
               % (nie, nie / a_obs, np.exp(nie), power,
                  rec["c_hat_mean"], 100 * rec["pm_true_mean"], rec["seconds"]))
 
-    # 线性插值求 80% 效力对应 NIE
+    # Linear interpolation to find 80% efficacy corresponding to NIE
     ps = np.array([r["power"] for r in results])
     ns = np.array([r["nie_true"] for r in results])
     if ps.min() >= 0.8:
@@ -195,11 +195,11 @@ def main(mediator):
         json.dump(summary, f, ensure_ascii=False, indent=2)
     print()
     if mdie:
-        print("  >>> 80%% 效力对应的最小可检出间接效应 NIE = %.3f"
-              "  (间接路径 HR = %.2f, 中介比例 PM = %.0f%%)"
+        print(">>> Minimum detectable indirect effect corresponding to 80%% power NIE = %.3f"
+              "(Indirect path HR = %.2f, Mediation ratio PM = %.0f%%)"
               % (mdie, np.exp(mdie), 100 * mdie / c_obs))
     else:
-        print("  >>> 全部网格点效力 < 80%%，需外推")
+        print(">>> Effectiveness of all grid points < 80%%, need to extrapolate")
     return summary
 
 

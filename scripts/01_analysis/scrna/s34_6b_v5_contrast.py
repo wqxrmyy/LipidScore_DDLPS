@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""S34 6B v5 对照：rho(A) vs rho(A-PPARG)，从落盘 CSV 重算（可追溯）"""
+"""S34 6B v5 comparison: rho(A) vs rho(A-PPARG), recalculated from write output CSV (traceable)"""
 import csv, os, math
 
 W = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work")
@@ -31,13 +31,13 @@ def A(s=""):
 A("S34 6B v5 contrast  rho(A) vs rho(A-PPARG)  [recomputed from pathway_vs_score.csv]")
 A(f"rows={len(rows)}  pools={sorted(set(r['pool'] for r in rows))}")
 A("")
-A("== 1. 循环确证：去 PPARG 后 |delta| 最大的 25 项 ==")
+A("== 1. Loop confirmation: the largest 25 items of |delta| after removing PPARG ==")
 A(f"{'pool':<14} {'pathway':<46} {'n':>3} {'rho(A)':>9} {'rho(A-PPARG)':>13} {'delta':>9} {'P_noPP':>10}")
 for r in sorted(rows, key=lambda z: -abs(z["d_noPP"]))[:25]:
     A(f"{r['pool']:<14} {r['pathway']:<46} {r['n']:>3} {r['rho_tum']:>+9.4f} {r['rho_tum_noPP']:>+13.4f} {r['d_noPP']:>+9.4f} {r['P_tum_noPP']:>10.3g}")
 
 A("")
-A("== 2. mTOR / PPAR / 脂肪酸 专项对照（全部 4 池）==")
+A("== 2. mTOR / PPAR / fatty acid panel (all 4 pools) ==")
 sel = [r for r in rows if any(t in r["pathway"] for t in
        ("MTOR", "PPAR", "FATTY_ACID", "UNSATURATED", "ADIPOCYTO", "INSULIN"))]
 A(f"{'pool':<14} {'pathway':<46} {'n':>3} {'rho(A)':>9} {'rho(A-PPARG)':>13} {'delta':>9}")
@@ -45,7 +45,7 @@ for r in sorted(sel, key=lambda z: (z["pathway"], z["pool"])):
     A(f"{r['pool']:<14} {r['pathway']:<46} {r['n']:>3} {r['rho_tum']:>+9.4f} {r['rho_tum_noPP']:>+13.4f} {r['d_noPP']:>+9.4f}")
 
 A("")
-A("== 3. 炎症 / 免疫通路（对照 N3 的『脂质高 ↔ 炎症低』）==")
+A("== 3. Inflammation / immune pathways (control for N3: high lipid ↔ low inflammation) ==")
 sel2 = [r for r in rows if any(t in r["pathway"] for t in
         ("INFLAMMATORY", "INTERFERON", "COMPLEMENT", "ALLOGRAFT", "IL6_JAK", "KRAS_SIGNALING_UP",
          "TGF_BETA", "TNFA_SIGNALING", "ANTIGEN"))]
@@ -54,7 +54,7 @@ for r in sorted(sel2, key=lambda z: (z["pathway"], z["pool"])):
     A(f"{r['pool']:<14} {r['pathway']:<46} {r['n']:>3} {r['rho_tum']:>+9.4f} {r['rho_tum_noPP']:>+13.4f} {r['d_noPP']:>+9.4f} {r['q_tum']:>9.3g}")
 
 A("")
-A("== 4. 关键判读锚点（逐项取值，供正文引用）==")
+A("== 4. Key interpretation anchor points (value item by item, for reference in the text) ==")
 def get(pool, path):
     for r in rows:
         if r["pool"] == pool and r["pathway"] == path:
@@ -88,7 +88,7 @@ for pool, path in anchors:
       f"  full={r['rho_tum_FULL']:+.4f}  d_clean={r['d_clean']:+.4f}")
 
 A("")
-A("== 5. full / clean 差异总览 ==")
+A("== 5. full / clean difference overview ==")
 dc = [r["d_clean"] for r in rows]
 A(f"   |d_clean| max={max(abs(x) for x in dc):.4f}  median={sorted(abs(x) for x in dc)[len(dc)//2]:.4f}"
   f"  mean_abs_full={sum(abs(r['rho_tum_FULL']) for r in rows)/len(rows):.4f}"

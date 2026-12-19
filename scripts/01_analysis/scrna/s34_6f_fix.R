@@ -1,11 +1,11 @@
 ## =============================================================================
-##  S34 · 6F 重跑（RICTOR ID 修正）：ENSG00000164327(chr5)  vs  旧 ID(MPRIP,chr17)
+## S34 · 6F rerun (RICTOR ID correction): ENSG00000164327(chr5) vs old ID(MPRIP,chr17)
 ##  ---------------------------------------------------------------------------
-##  背景：s33_6f.R 使用 RICTOR=ENSG00000133030，该 ID 实为 MPRIP（Ensembl 反查证实）
-##        -> D26 的 6F「评分 x RICTOR」实为「评分 x MPRIP」，须重算
-##  口径：Q6'=4 层；不建新模型（LIM-P3-001）；中位切分；C-index 报点估计
-##  输出：_work/s34_6f_fix_report.txt；fig6_data/km_*_FIX_*.png|pdf
-##  注：ASCII-only（Windows R 非 ASCII 曾致脚本失败）
+## Background: s33_6f.R uses RICTOR=ENSG00000133030, which is actually MPRIP (Ensembl reverse check confirmed)
+## -> D26's 6F "Score x RICTOR" is actually "Score x MPRIP" and must be recalculated
+## convention: Q6'=4 layers; no new model (LIM-P3-001); median segmentation; C-index reporting point estimation
+## Output: _work/s34_6f_fix_report.txt; fig6_data/km_*_FIX_*.png|pdf
+## Note: ASCII-only (Windows R non-ASCII has caused the script to fail)
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(survival); library(survminer) })

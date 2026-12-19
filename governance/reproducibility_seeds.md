@@ -51,15 +51,15 @@ Regenerate with `_work/s103_seeds_inventory.py --scan <working-area>`.
 | Script (project working area) | Line | Seed | Purpose (from adjacent comment) |
 |---|---:|---:|---|
 | `d12_p4_robustness.py` | 13 | `20260917` | — |
-| `p5_figures/fig2/fig2c.R` | 12 | `20260917` | 观测 r=0.5354, P_perm=0.0001 ============================================================ |
+| `p5_figures/fig2/fig2c.R` | 12 | `20260917` | observed r=0.5354, P_perm=0.0001 ============================================================ |
 | `p5_figures/figS2/figS2d.R` | 19 | `20260918` | — |
-| `s22_harrell_A_baseline.R` | 7 | `20260917` | S22 · D18 后：用 A 评分（6 基因 z 分均值）重算 TCGA-SARC 的 Harrell C 对照：同时输出 C 评分（02_feature_scores.csv）下的 Harrell C，确认 A 与 C 的差异 |
-| `s22b_delta_boot.R` | 5 | `20260918` | S22b · A vs C 的 Harrell C 差异：配对 bootstrap（同一批 50 例重抽，保持两评分相关性） 目的：回答「A 比 C 高 0.072，这个差是真的吗」；为 Fig4D 提供 ΔC 与其 95% CI |
+| `s22_harrell_A_baseline.R` | 7 | `20260917` | S22 · recompute the Harrell C benchmark of TCGA-SARC with score A (mean z of the six genes) and also output Harrell C under score C (02_feature_scores.csv), confirming the difference between A and C |
+| `s22b_delta_boot.R` | 5 | `20260918` | S22b · Harrell C difference between A and C: paired bootstrap (the same 50 cases resampled, preserving the correlation between the two scores). Purpose: test whether the 0.072 advantage of A over C is real; supplies ΔC and its 95% CI for Fig. 4D |
 | `s3_mediation.py` | 37 | `20260917` | — |
 | `s3_power.py` | 32 | `20260917` | — |
 | `s3_robustness.py` | 27 | `20260917` | — |
-| `s4_addendum.R` | 14 | `1` | 用 concordancefit 的 reverse 参数直接暴露两种约定 |
-| `s4_cindex.R` | 13 | `20260917` | 队列：TCGA-SARC (OS, n=50) / GSE30929 all (DFS, n=140) / GSE30929 DDLPS (DFS, n=40) ============================================================ |
+| `s4_addendum.R` | 14 | `1` | expose the two conventions directly through the reverse argument of concordancefit |
+| `s4_cindex.R` | 13 | `20260917` | cohorts: TCGA-SARC (OS, n=50) / GSE30929 all (DFS, n=140) / GSE30929 DDLPS (DFS, n=40) ============================================================ |
 
 ## Distinct seed values
 

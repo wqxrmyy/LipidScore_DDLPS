@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""方向性总检：评分究竟是「脂代谢轴」还是「去分化/增殖轴的读数」？
-① TCGA：评分 vs OS（Cox）；② 评分 vs FNCLCC grade / 核分裂率 / 坏死（分化—增殖代理）；
-③ 卡 D（CN 簇）是否经 grade/核分裂率校正后仍成立；
-④ 评分 vs 纯度 / 年龄 / 性别 的残余混杂。
+"""Directional general inspection: Is the score a "lipid metabolism axis" or a "reading of the dedifferentiation/proliferation axis"?
+① TCGA: Score vs OS (Cox); ② Score vs FNCLCC grade/mitotic rate/necrosis (differentiation-proliferation agent);
+③ Whether Card D (CN cluster) still holds true after grade/mitosis rate correction;
+④ Score vs residual confounding by purity/age/sex.
 """
 import os, csv, json, math
 import numpy as np, pyreadr
@@ -27,7 +27,7 @@ def num(x):
 
 
 def _f(v):
-    """None/'' -> nan，其余转 float，保证 numpy 可处理"""
+    """None/'' -> nan, others cast to float, so numpy can handle them"""
     out = []
     for x in v:
         if x is None:
@@ -98,7 +98,7 @@ rep['histology_values'] = sorted({r['histo'] for r in rec})
 rep['short_histo_values'] = sorted({r['short'] for r in rec})
 rep['grade_dist'] = {str(k): sum(1 for r in rec if r['grade'] == k) for k in sorted({r['grade'] for r in rec if r['grade'] is not None})}
 
-# ---------- ① 评分 vs 分化/增殖代理 ----------
+# ---------- ① Score vs Differentiation/Proliferation Agent ----------
 S = [r['score'] for r in rec]
 rep['score_vs_differentiation'] = {
     'FNCLCC_grade': {'pearson': pear([r['grade'] for r in rec], S), 'spearman': spear([r['grade'] for r in rec], S)},
@@ -107,13 +107,13 @@ rep['score_vs_differentiation'] = {
     'necrosis_present': {'pearson': pear([r['necrosis_present'] for r in rec], S)},
     'age': {'pearson': pear([r['age'] for r in rec], S)},
 }
-# 按 grade 分组的评分
+# Ratings grouped by grade
 for g in sorted({r['grade'] for r in rec if r['grade'] is not None}):
     v = [r['score'] for r in rec if r['grade'] == g]
     if len(v) >= 2:
         rep.setdefault('score_by_grade', {})[f'grade_{int(g)}'] = {'n': len(v), 'mean': round(float(np.mean(v)), 4),
                                                                   'sd': round(float(np.std(v, ddof=1)), 4)}
-# 按坏死/核分裂分组
+# Group by necrosis/mitosis
 for key, lab_ in [('necrosis_present', {1.0: 'necrosis_yes', 0.0: 'necrosis_no'})]:
     gg = {}
     for k, nm in lab_.items():
@@ -127,7 +127,7 @@ for key, lab_ in [('necrosis_present', {1.0: 'necrosis_yes', 0.0: 'necrosis_no'}
             t, p = stats.ttest_ind(a, b, equal_var=False)
             gg['welch_p'] = round(float(p), 5)
     rep['score_by_' + key] = gg
-# 核分裂率中位分组
+# Mitotic rate median group
 mi = [r for r in rec if r['mitotic'] is not None]
 if len(mi) >= 10:
     md = float(np.median([r['mitotic'] for r in mi]))
@@ -137,7 +137,7 @@ if len(mi) >= 10:
                                       'n_low': len(lo), 'mean_low': round(float(np.mean(lo)), 4),
                                       'welch_p': round(float(p), 5)}
 
-# ---------- ② 评分 vs OS（Cox）----------
+# ---------- ② Score vs OS (Cox) ----------
 try:
     from lifelines import CoxPHFitter
     import pandas as pd
@@ -153,7 +153,7 @@ try:
                               'CI': [round(float(np.exp(s['coef lower 95%'])), 4),
                                      round(float(np.exp(s['coef upper 95%'])), 4)],
                               'p': round(float(s['p']), 5)}
-    # 二分位
+    # second quartile
     med = float(np.median(df['score']))
     df['hi'] = (df['score'] > med).astype(int)
     c2 = CoxPHFitter().fit(df[['T', 'E', 'hi']], 'T', 'E')
@@ -164,7 +164,7 @@ try:
                                   'p': round(float(s2['p']), 5),
                                   'n_high': int(df['hi'].sum()), 'n_low': int((1 - df['hi']).sum()),
                                   'median_cut': round(med, 4)}
-    # 校正 grade / mitotic
+    # Correction grade / mitotic
     d3 = df.dropna(subset=['grade', 'mitotic'])
     if len(d3) >= 15:
         c3 = CoxPHFitter().fit(d3[['T', 'E', 'score_z', 'grade', 'mitotic']], 'T', 'E')
@@ -176,7 +176,7 @@ try:
 except Exception as e:
     rep['Cox_error'] = repr(e)[:300]
 
-# ---------- ③ 卡 D 是否经分化/增殖校正后仍成立 ----------
+# ---------- ③ Whether Card D still holds true after differentiation/proliferation correction ----------
 rep['D_robustness_extra'] = {
     'score~CNcluster_ctrl_purity': partial([r['cncluster'] for r in rec], S, [r['purity'] for r in rec]),
     'score~CNcluster_ctrl_grade': partial([r['cncluster'] for r in rec], S, [r['grade'] for r in rec]),
@@ -190,7 +190,7 @@ rep['D_robustness_extra'] = {
     'CNcluster_vs_purity': pear([r['cncluster'] for r in rec], [r['purity'] for r in rec]),
     'WGD_vs_grade': spear([r['wgd'] for r in rec], [r['grade'] for r in rec]),
 }
-# 各 CN 簇的 grade / mitotic / score 画像
+# Grade / mitotic / score images of each CN cluster
 byc = {}
 for r in rec:
     if r['cncluster'] is None: continue
@@ -206,7 +206,7 @@ for c, g in sorted(byc.items()):
                             'purity_mean': round(float(np.mean(pu)), 3) if pu else None}
 rep['CNcluster_profile'] = prof
 
-# ---------- ④ 12q 表达剂量 vs 分化（解释 A′ 为何在 TCGA 里"看似成立"）----------
+# ---------- ④ 12q expression dose vs differentiation (explanation of why A′ "seems to be true" in TCGA) ----------
 dfg = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
 dfg = dfg[list(dfg.keys())[0]]
 idx = {str(i).split('.')[0]: str(i) for i in dfg.index}
@@ -224,7 +224,7 @@ for g, d in gex.items():
     xs = [r['score'] for r in rec if r['sample'] in d]
     ys = [d[r['sample']] for r in rec if r['sample'] in d]
     t[g] = {'spearman_vs_score': spear(xs, ys)}
-    # 与 grade 的关系
+    # relationship with grade
     xg = [r['grade'] for r in rec if r['sample'] in d and r['grade'] is not None]
     yg = [d[r['sample']] for r in rec if r['sample'] in d and r['grade'] is not None]
     t[g]['vs_grade'] = spear(xg, yg)

@@ -1,11 +1,11 @@
 ## =============================================================================
-##  S34 · 6B v3：GSVA 通路活性（pseudobulk 口径，修正池定义 + 自算 A-PPARG）
+## S34 · 6B v3: GSVA pathway activity (pseudobulk convention, modified pool definition + self-calculated A-PPARG)
 ##  ---------------------------------------------------------------------------
-##  v2 问题：① score_noPPARG 列在对象中不存在（6a2 仅内存计算）→ 此处按 D18 口径
-##           re-compute：逐基因跨细胞 z（t(scale(t(mat)))，非 scale() 的按列！）；
-##           ② 池名未命中：Tumor cells 的 L2 实为 {Adipo diff, Invasion, ECM remodeling,
-##           Stemness, Hypoxia, Angiogenesis}，合计 12881+23711=36592（逐类核对通过）
-##  输出：_work/s34_6b_report.txt / fig6_data/pathway_*.csv
+## v2 problem: ① score_noPPARG column does not exist in the object (6a2 only memory calculation) → according to D18 convention here
+## re-compute: gene-by-gene across cells z(t(scale(t(mat))), column-wise for non-scale()!);
+## ② The pool name misses: L2 of Tumor cells is actually {Adipo diff, Invasion, ECM remodeling,
+## Stemness, Hypoxia, Angiogenesis}, total 12881+23711=36592 (passed by category by category)
+## Output: _work/s34_6b_report.txt/fig6_data/pathway_*.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({ library(Seurat); library(Matrix); library(GSVA); library(msigdbr) })
@@ -24,22 +24,22 @@ md  <- obj[[]]
 A("loaded: ", paste(dim(obj), collapse = " x "))
 A("")
 
-## ---- L2 逐类核对（不得凭印象）----
+## ---- L2 Check category by category (no impressions allowed) ----
 tb <- table(md$L1, md$L2)
-A("-- Tumor cells 的 L2 类 --")
+A("-- L2 class of Tumor cells --")
 tumL2 <- names(which(colSums(tb[, , drop = FALSE]) > 0))
 tcL2 <- colnames(tb)[tb["Tumor cells", ] > 0]
 for (k in tcL2) A(sprintf("  %-18s %7d", k, tb["Tumor cells", k]))
-A(sprintf("  合计 = %d  (L1 Tumor cells n = %d)  %s", sum(tb["Tumor cells", tcL2]),
+A(sprintf("Total = %d (L1 Tumor cells n = %d) %s", sum(tb["Tumor cells", tcL2]),
           sum(md$L1 == "Tumor cells"),
           if (sum(tb["Tumor cells", tcL2]) == sum(md$L1 == "Tumor cells")) "OK" else "MISMATCH"))
 A("")
 
-## ---- 自算 A-PPARG（D18 口径：逐基因跨细胞 z）----
+## ----Self-calculated A-PPARG (D18 convention: gene-by-gene and across cells z)----
 G5 <- intersect(c("SREBF1", "SCD", "HMGCR", "ACLY", "FASN"), rownames(obj))
 A("A-PPARG genes: ", paste(G5, collapse = ", "), " (n=", length(G5), ")")
 M5 <- as.matrix(GetAssayData(obj, assay = "RNA", layer = "data")[G5, , drop = FALSE])
-Z5 <- t(scale(t(M5)))                     # 逐基因跨细胞标准化（关键：非按列）
+Z5 <- t(scale(t(M5)))                     # Gene-by-gene cross-cell normalization (key: not column-wise)
 stopifnot(all(is.finite(colMeans(Z5))))
 md$score_noPPARG <- as.numeric(Matrix::colMeans(Z5))
 A(sprintf("score_noPPARG: mean=%.4f sd=%.4f | vs score_aucell rho=%.4f | vs ScoreA1 rho=%.4f",
@@ -48,7 +48,7 @@ A(sprintf("score_noPPARG: mean=%.4f sd=%.4f | vs score_aucell rho=%.4f | vs Scor
           cor(md$score_noPPARG, md$ScoreA1, method = "spearman")))
 A("")
 
-## ---- 通路集 ----
+## ---- Path Set ----
 h <- msigdbr(species = "Homo sapiens", collection = "H")
 k <- msigdbr(species = "Homo sapiens", collection = "C2", subcollection = "CP:KEGG_LEGACY")
 key <- grep("MTOR|PPAR|FATTY_ACID|OXIDATIVE|ADIPOCYTO|LIPID|INSULIN|GLYCOLYSIS", unique(k$gs_name), value = TRUE)
@@ -57,7 +57,7 @@ gs <- split(c(h$gene_symbol, kk$gene_symbol), c(h$gs_name, kk$gs_name))
 gs <- lapply(gs, unique)
 A("pathway sets: Hallmark ", length(unique(h$gs_name)), " + KEGG(theme) ", length(key), " = ", length(gs))
 
-## ---- 四个池（均为「Tumor cells 内部」或明确标注）----
+## ----Four pools (all "inside Tumor cells" or clearly labeled)----
 isT <- md$L1 == "Tumor cells"
 pools <- list(
   P1_tumor_all  = which(isT),
@@ -87,10 +87,10 @@ for (pn in names(pools)) {
                            score = sapply(keys, function(kk2) mean(md$score_aucell[ii][smp[ii] == kk2])),
                            score_noPPARG = sapply(keys, function(kk2) mean(md$score_noPPARG[ii][smp[ii] == kk2])),
                            row.names = NULL)
-  A(sprintf("     dim=%s  cells>=5 的 pseudobulk 数=%d", paste(dim(r), collapse = " x "), sum(nc >= 5)))
+  A(sprintf("dim=%s pseudobulk number of cells>=5=%d", paste(dim(r), collapse = " x "), sum(nc >= 5)))
 }
 
-## ---- 通路 vs 评分 ----
+## ---- Pathway vs Score ----
 A("")
 A("===============================================================================")
 A("-- pathway activity vs tumor-cell score (Spearman, sample level) --")
@@ -99,7 +99,7 @@ tab <- data.frame()
 for (pn in names(out)) {
   R <- out[[pn]]; m <- meta[[pn]]
   keep <- m$n_cells >= 5
-  if (sum(keep) < 6) { A(sprintf("  [%s] 有效 pseudobulk 仅 %d 个 → 从略", pn, sum(keep))); next }
+  if (sum(keep) < 6) { A(sprintf("[%s] Only %d valid pseudobulks → omitted", pn, sum(keep))); next }
   mm <- m[keep, ]; idx <- match(mm$sample, colnames(R))
   for (gi in rownames(R)) {
     v <- as.numeric(R[gi, idx])
@@ -118,7 +118,7 @@ for (i in seq_len(min(45, nrow(t2))))
   A(sprintf("%-14s %-44s %3d %+8.4f %10.3g %+10.4f %10.3g",
             t2$pool[i], t2$pathway[i], t2$n[i], t2$rho[i], t2$P[i], t2$rho_noPPARG[i], t2$P_noPPARG[i]))
 A("")
-A(sprintf("显著项（P<0.05）合计 %d / %d", sum(tab$P < 0.05), nrow(tab)))
+A(sprintf("significant items (P<0.05): %d / %d", sum(tab$P < 0.05), nrow(tab)))
 if (sum(tab$P < 0.05)) {
   sig <- tab[tab$P < 0.05, ]; sig <- sig[order(sig$P), ]
   for (i in seq_len(min(20, nrow(sig))))

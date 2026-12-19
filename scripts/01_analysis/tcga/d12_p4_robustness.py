@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""D12 · P4 统计复核：卡 D（CN 复杂度 ↔ 脂代谢）的稳健性总检
-① 复现主效应；② 留一法；③ 置换检验；④ 簇6 拆分检验；
-⑤ 升级为连续 CIN 剂量（paper_CIN / ploidy / genome doublings 等此前未用的列）；
-⑥ 纯度偏相关；⑦ 与 12q 扩增子的独立性再确认。
+"""D12 · statistical review: general inspection of robustness of Card D (CN complexity ↔ lipid metabolism)
+① Reproduce the main effect; ② Leave one out method; ③ Permutation test; ④ Cluster 6 split test;
+⑤ Upgrade to continuous CIN dose (previously unused columns such as paper_CIN / ploidy / genome doublings);
+⑥ Partial correlation of purity; ⑦ Reconfirmation of independence from 12q amplicon.
 """
 import os, csv, json, math
 import numpy as np, pyreadr
@@ -53,7 +53,7 @@ def partial(x, y, z):
 
 rep = {}
 
-# ---------- 0. 建立工作表 ----------
+# ---------- 0. Create worksheet ----------
 VARS = ['paper_CN.cluster', 'paper_CIN', 'paper_ploidy', 'paper_Genome.doublings',
         'paper_Cancer.DNA.fraction', 'paper_Subclona.genome.fraction',
         'paper_Mutation.Load', 'paper_avg.CN.12q13.15', 'paper_purity',
@@ -69,7 +69,7 @@ for s, sv in score.items():
     rec.append(d)
 rep['n_samples'] = len(rec)
 
-# 描述统计 + 与评分的相关（未校正 / 纯度校正）
+# Descriptive statistics + correlation with score (uncorrected/purity corrected)
 desc = {}
 for v in VARS:
     xs = [r[v] for r in rec if r[v] is not None]
@@ -85,7 +85,7 @@ for v in VARS:
         rs, ps = spear([a for a, _ in srs], [b for _, b in srs])
         d['pearson'] = {'r': r_, 'p': round(p_, 6), 'n': n_}
         d['spearman'] = {'rho': rs, 'p': round(ps, 6)}
-    # 纯度校正
+    # Purity calibration
     tri = [(r[v], r['score'], r['paper_purity']) for r in rec
            if r[v] is not None and r['paper_purity'] is not None]
     if len(tri) >= 10 and len(set(t[0] for t in tri)) > 2:
@@ -95,7 +95,7 @@ for v in VARS:
     desc[v] = d
 rep['descriptives_and_correlations'] = desc
 
-# ---------- 1. 卡 D 主效应复现 + 留一法 ----------
+# ---------- 1. Card D main effect recurrence + leave one out method ----------
 d_cn = [r for r in rec if r['paper_CN.cluster'] is not None]
 x = [r['paper_CN.cluster'] for r in d_cn]; y = [r['score'] for r in d_cn]
 r_main, p_main, n_main = pear(x, y)
@@ -115,7 +115,7 @@ rep['D_leave_one_out'] = {'n_tests': len(loo), 'r_min': rs_loo[0], 'r_max': rs_l
                           'worst5': sorted(loo, key=lambda l: l['r'])[:5],
                           'best3': sorted(loo, key=lambda l: -l['r'])[:3]}
 
-# 整簇剔除
+# Whole cluster culling
 byc = {}
 for r in d_cn: byc.setdefault(int(r['paper_CN.cluster']), []).append(r)
 rep['D_drop_whole_cluster'] = {}
@@ -126,7 +126,7 @@ for c in sorted(byc):
     rep['D_drop_whole_cluster'][f'drop_cluster_{c}'] = {'n_pairs_left': len(set(xs)), 'n': nn,
                                                         'r': rr, 'p': round(pp, 6)}
 
-# ---------- 2. 置换检验 ----------
+# ---------- 2. Replacement test ----------
 def perm_test(x, y, nperm=20000):
     x = np.asarray(x, float); y = np.asarray(y, float)
     obs, _, _ = pear(x, y)
@@ -138,7 +138,7 @@ def perm_test(x, y, nperm=20000):
 
 rep['D_permutation_CNcluster'] = perm_test(x, y)
 
-# Kruskal-Wallis 置换
+# Kruskal-Wallis permutation
 groups = [v for v in byc.values() if len(v) >= 2]
 H, pk = stats.kruskal(*[[r['score'] for r in g] for g in groups])
 cnt = 0
@@ -154,7 +154,7 @@ rep['D_kruskal_permutation'] = {'H': round(float(H), 4), 'p_asym': round(float(p
                                 'n_perm': NP, 'p_perm': round((cnt + 1) / (NP + 1), 6),
                                 'group_sizes': {k: len(v) for k, v in sorted(byc.items())}}
 
-# 簇6 vs 其余（Mann-Whitney）
+# Cluster 6 vs the rest (Mann-Whitney)
 g6 = [r['score'] for r in d_cn if int(r['paper_CN.cluster']) == 6]
 go = [r['score'] for r in d_cn if int(r['paper_CN.cluster']) != 6]
 if len(g6) >= 2:
@@ -162,12 +162,12 @@ if len(g6) >= 2:
     rep['D_cluster6_vs_rest'] = {'n6': len(g6), 'mean6': round(float(np.mean(g6)), 4),
                                  'n_rest': len(go), 'mean_rest': round(float(np.mean(go)), 4),
                                  'U': round(float(U), 2), 'p': round(float(pu), 6)}
-    # 簇6 内 bootstrap（4 例，只能给区间）
+    # Bootstrap within cluster 6 (4 cases, only interval can be given)
     bs = [float(np.mean(rng.choice(g6, size=len(g6), replace=True))) for _ in range(20000)]
     rep['D_cluster6_bootstrap_mean'] = {'ci95': [round(float(np.percentile(bs, 2.5)), 4),
                                                  round(float(np.percentile(bs, 97.5)), 4)]}
 
-# ---------- 3. 升级为连续 CIN 剂量 ----------
+# ---------- 3. Upgrade to continuous CIN dose ----------
 rep['D_continuous_upgrade'] = {}
 for v in ['paper_CIN', 'paper_ploidy', 'paper_Genome.doublings',
           'paper_Cancer.DNA.fraction', 'paper_Subclona.genome.fraction', 'paper_Mutation.Load']:
@@ -181,7 +181,7 @@ for v in ['paper_CIN', 'paper_ploidy', 'paper_Genome.doublings',
                                       'partial_ctrl_purity': {'r': pr, 'p': ppp, 'n': pn},
                                       'n_with_purity': sum(1 for t in tri if t[2] is not None)}
 
-# ---------- 4. 这些 CN 变量之间的相关（是否彼此独立）----------
+# ---------- 4. Correlation between these CN variables (whether they are independent of each other) ----------
 mm = {}
 VL = ['paper_CN.cluster', 'paper_CIN', 'paper_ploidy', 'paper_Genome.doublings',
       'paper_Cancer.DNA.fraction', 'paper_Subclona.genome.fraction', 'paper_purity',
@@ -194,7 +194,7 @@ for i in range(len(VL)):
         mm[f'{VL[i]} ~ {VL[j]}'] = {'r': rr, 'p': round(pp, 5), 'n': nn}
 rep['CN_var_matrix'] = mm
 
-# ---------- 5. 与 12q 扩增子表达的独立性（沿用既有列）+ MDM2 表达 ----------
+# ---------- 5. Independence from 12q amplicon expression (continue existing column) + MDM2 expression ----------
 df = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
 df = df[list(df.keys())[0]]
 idx = {str(i).split('.')[0]: str(i) for i in df.index}
@@ -226,7 +226,7 @@ for v in ['paper_CIN', 'paper_ploidy', 'paper_Genome.doublings', 'paper_CN.clust
     it[v] = sub
 rep['CN_var_vs_amplicon_expression'] = it
 
-# ---------- 6. 评分分量循环性检查：评分 vs 其 6 个分量 ----------
+# ---------- 6. Score component circularity check: score vs its 6 components ----------
 comp = {}
 for g in ['SREBF1', 'SCD', 'HMGCR', 'ACLY', 'PPARG', 'FASN', 'CD36', 'CD8A']:
     pr = [(r['score'], gex[g][r['sample']]) for r in rec if r['sample'] in gex.get(g, {})]

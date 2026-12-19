@@ -1,14 +1,14 @@
 ## =============================================================================
-##  DDLPS 重构 · 单细胞 #39  Step 6：评分双算法（AddModuleScore + AUCell）
+## DDLPS Reconstruction · Single Cell #39 Step 6: Score Dual Algorithm (AddModuleScore + AUCell)
 ##  ---------------------------------------------------------------------------
-##  依据：plan_scrna_composition_vs_state.md §7 Step 6
-##    · 6 基因与 bulk 完全一致：SREBF1, SCD, HMGCR, ACLY, PPARG, FASN
-##    · 两个算法结果做秩相关，任一方异常须追因
-##    · 主检验用 pseudobulk（细胞级 dropout 使评分系统性偏低）
-##  输入：_work/s39_seurat.s4.rds（含 harmony + 官方坐标 + 冻结的 L2 粒度）
-##  输出：s39_seurat.s6.rds / s39_s6_report.txt / s39_s6_summary.json
-##        _work/s6/*.csv（pseudobulk 矩阵，供 Step 7 Kitagawa 分解）
-##  注意：Windows 下不启用 future 并行（见 §1.8⑤ 崩溃教训）
+## Basis: plan_scRNA_composition_vs_state.md §7 Step 6
+## · 6 genes are exactly the same as bulk: SREBF1, SCD, HMGCR, ACLY, PPARG, FASN
+## · The results of the two algorithms are rank-correlated, and any abnormality in either party must be traced to the cause.
+## · Use pseudobulk for the main test (cell-level dropout makes the score systematically lower)
+## Input: _work/s39_seurat.s4.rds (with harmony + official coordinates + archived L2 granularity)
+## Output: s39_seurat.s6.rds/s39_s6_report.txt/s39_s6_summary.json
+## _work/s6/*.csv (pseudobulk matrix for Step 7 Kitagawa decomposition)
+## Note: Future parallelism is not enabled under Windows (see §1.8⑤ Crash Lessons)
 ## =============================================================================
 
 options(stringsAsFactors = FALSE)
@@ -30,108 +30,108 @@ A <- function(...) {
 }
 
 A("===============================================================================")
-A("Step 6  评分双算法   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+A("Step 6 Scoring dual algorithm", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
 A("===============================================================================")
 A("")
-A("-- [0] 环境 --")
+A("-- [0] Environment --")
 A("R ", R.version.string, " | Seurat ", as.character(packageVersion("Seurat")),
   " | AUCell ", as.character(packageVersion("AUCell")),
   " | Matrix ", as.character(packageVersion("Matrix")))
 fb <- names(formals(AUCell::AUCell_buildRankings))
 fc <- names(formals(AUCell::AUCell_calcAUC))
-A("AUCell_buildRankings 形参: ", paste(fb, collapse = ", "))
-A("AUCell_calcAUC   形参: ", paste(fc, collapse = ", "))
+A("AUCell_buildRankings formal parameters:", paste(fb, collapse = ", "))
+A("AUCell_calcAUC formal parameters:", paste(fc, collapse = ", "))
 A("")
 
 GENES <- c("SREBF1", "SCD", "HMGCR", "ACLY", "PPARG", "FASN")
-A("-- [1] 载入 s4.rds --")
+A("-- [1] Load s4.rds --")
 t0 <- Sys.time()
 obj <- readRDS(file.path(W, "s39_seurat.s4.rds"))
-A("dim = ", paste(dim(obj), collapse = " x "), "   耗时 ",
+A("dim = ", paste(dim(obj), collapse = " x "), "time consuming",
   round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
 
-## 释放 scale.data（Step 6 及 Fig5 各面板均不依赖；只保留 counts/data）
+## Release scale.data (Step 6 and Fig5 panels are not dependent; only counts/data are retained)
 freed <- tryCatch({
   if ("scale.data" %in% Layers(obj[["RNA"]])) { obj[["RNA"]]$scale.data <- NULL; TRUE } else FALSE
-}, error = function(e) { A("  （scale.data 释放跳过: ", conditionMessage(e), "）"); FALSE })
-A("scale.data 已释放: ", freed, "   （Step 6 起不再需要；s6.rds 仅含 counts/data）")
+}, error = function(e) { A("(scale.data release skipped:", conditionMessage(e), "）"); FALSE })
+A("scale.data released: ", freed, "   (not needed from Step 6 on; s6.rds holds counts/data only)")
 gc(verbose = FALSE)
 
 miss <- setdiff(GENES, rownames(obj))
-if (length(miss)) stop("缺失基因: ", paste(miss, collapse = ", "))
-A("6 基因全部在库 ✓ : ", paste(GENES, collapse = ", "))
+if (length(miss)) stop("Missing genes:", paste(miss, collapse = ", "))
+A("All 6 genes are in the library ✓ :", paste(GENES, collapse = ", "))
 A("")
 
 ## ------------------------------------------------------------------ 2. AddModuleScore
-A("-- [2] AddModuleScore（Seurat 内置）--")
+A("-- [2] AddModuleScore (Seurat built-in) --")
 t0 <- Sys.time()
 obj <- AddModuleScore(obj, features = list(ScoreA = GENES), name = "ScoreA",
                       seed = 1, ctrl = 100)
-A("耗时 ", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
+A("time consuming", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
 meta <- obj[[]]
 ams <- as.numeric(meta[["ScoreA1"]])
-A("ScoreA1  均值 ", round(mean(ams), 4), "  sd ", round(sd(ams), 4),
-  "  范围 [", round(min(ams), 3), ", ", round(max(ams), 3), "]")
+A("ScoreA1 mean", round(mean(ams), 4), "  sd ", round(sd(ams), 4),
+  "scope [", round(min(ams), 3), ", ", round(max(ams), 3), "]")
 A("")
 
 ## ------------------------------------------------------------------ 3. AUCell
-A("-- [3] AUCell（秩富集，独立于 AddModuleScore 的对照算法）--")
+A("-- [3] AUCell (rank enrichment, AddModuleScore independent control algorithm) --")
 mat <- tryCatch(GetAssayData(obj, assay = "RNA", layer = "data"),
                 error = function(e) GetAssayData(obj, assay = "RNA", slot = "data"))
-A("表达矩阵（data 层, log1p CP10K）: ", nrow(mat), " 基因 x ", ncol(mat), " 细胞   nnz = ",
+A("Expression matrix (data layer, log1p CP10K):", nrow(mat), "gene x", ncol(mat), "cell nnz =",
   format(length(mat@x), big.mark = ","))
 
-## 6 基因的逐细胞表达（先取出，后面算方向一致性 + pseudobulk 用）
+## Cell-by-cell expression of 6 genes (take out first, then calculate the direction consistency + pseudobulk use)
 mat6 <- mat[GENES, , drop = FALSE]
 m6 <- as.matrix(t(mat6))            # cells x 6
 colnames(m6) <- GENES
 
 t0 <- Sys.time()
-## ★ AUCell 1.x 的实参名是 exprMatrix，1.20+ 改为 exprMat（S4 泛型按 exprMat 派发）
-##   照抄旧写法会报 "unable to find an inherited method ... exprMat = missing" → 按 formals 自适应
+## ★ The actual parameter name of AUCell 1.x is exprMatrix, which is changed to exprMat in 1.20+ (S4 generics are dispatched as exprMat)
+## Copying the old writing method will report "unable to find an inherited method ... exprMat = missing" → Adapt according to formals
 nm_expr <- if ("exprMat" %in% fb) "exprMat" else if ("exprMatrix" %in% fb) "exprMatrix" else "exprMat"
-A("exprMat 实参名（自适应）= ", nm_expr)
+A("exprMat actual parameter name (adaptive) =", nm_expr)
 argB <- list(mat, verbose = TRUE)
 names(argB)[1] <- nm_expr
 if ("splitByBlocks" %in% fb) argB$splitByBlocks <- TRUE
-if ("tiesMethod"    %in% fb) argB$tiesMethod <- "average"   # 确定性（部分版本无此参数）
+if ("tiesMethod"    %in% fb) argB$tiesMethod <- "average"   # Deterministic (some versions do not have this parameter)
 if ("plotStats"     %in% fb) argB$plotStats <- FALSE
 if ("nCores"        %in% fb) argB$nCores <- 1
 rankings <- do.call(AUCell::AUCell_buildRankings, argB)
-A("buildRankings 耗时 ", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
+A("buildRankings takes time", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
 
 t0 <- Sys.time()
 argC <- list(geneSets = list(ScoreA = GENES), rankings = rankings, verbose = TRUE)
 if ("nCores" %in% fc) argC$nCores <- 1
 argC$aucMaxRank <- ceiling(0.05 * nrow(rankings))
 aucres <- do.call(AUCell::AUCell_calcAUC, argC)
-A("calcAUC 耗时 ", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s",
-  "   (aucMaxRank = ", argC$aucMaxRank, " = 前 5% 基因)")
+A("calcAUC takes time", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s",
+  "   (aucMaxRank = ", argC$aucMaxRank, "= top 5% genes)")
 aucv <- as.numeric(getAUC(aucres)["ScoreA", ])
 names(aucv) <- colnames(aucres)
-aucv <- aucv[rownames(meta)]      # 对齐到 metadata 顺序
-A("AUC      均值 ", round(mean(aucv), 4), "  sd ", round(sd(aucv), 4),
-  "  范围 [", round(min(aucv), 3), ", ", round(max(aucv), 3), "]")
+aucv <- aucv[rownames(meta)]      # Align to metadata order
+A("AUC mean", round(mean(aucv), 4), "  sd ", round(sd(aucv), 4),
+  "scope [", round(min(aucv), 3), ", ", round(max(aucv), 3), "]")
 rm(mat, rankings, aucres, mat6); gc(verbose = FALSE)
 A("")
 
-## ------------------------------------------------------------------ 4. 双算法一致性
+## ------------------------------------------------------------------ 4. Dual algorithm consistency
 A("===============================================================================")
-A("-- [4] ★ 双算法一致性（任一方异常须追因）--")
+A("-- [4] ★ Dual algorithm consistency (any abnormality must be traced to the cause) --")
 A("===============================================================================")
 rho_all <- suppressWarnings(cor(ams, aucv, method = "spearman"))
-A("全体 101,890 细胞  Spearman rho = ", sprintf("%.4f", rho_all))
+A("Total 101,890 cells Spearman rho =", sprintf("%.4f", rho_all))
 A("")
-A("按 L1 谱系大类分层：")
+A("Stratified by L1 pedigree category:")
 A(sprintf("%-22s %8s %10s %10s", "L1", "n", "rho", "p<1e-300"))
 for (g in sort(unique(meta$L1))) {
   i <- which(meta$L1 == g)
-  if (length(i) < 30) { A(sprintf("%-22s %8d  (过小, 跳过)", g, length(i))); next }
+  if (length(i) < 30) { A(sprintf("%-22s %8d (too small, skip)", g, length(i))); next }
   r <- suppressWarnings(cor(ams[i], aucv[i], method = "spearman"))
   A(sprintf("%-22s %8d %10.4f %10s", g, length(i), r, ifelse(abs(r) > 0.3, "yes", "-")))
 }
 A("")
-A("按 L2 关键类分层（细胞数 >= 500）：")
+A("Stratified by L2 key class (number of cells >= 500):")
 A(sprintf("%-24s %8s %10s", "L2", "n", "rho"))
 for (g in names(sort(table(meta$L2), decreasing = TRUE))) {
   i <- which(meta$L2 == g)
@@ -141,16 +141,16 @@ for (g in names(sort(table(meta$L2), decreasing = TRUE))) {
 }
 A("")
 
-## 类均值层面的排序一致性（两算法是否把同样的类排到前面）
+## Ranking consistency at the class mean level (whether the two algorithms rank the same class at the front)
 l2lev <- names(sort(table(meta$L2), decreasing = TRUE))
 l2lev <- l2lev[table(meta$L2)[l2lev] >= 100]
 mA <- sapply(l2lev, function(g) mean(ams[meta$L2 == g]))
 mU <- sapply(l2lev, function(g) mean(aucv[meta$L2 == g]))
 rho_cls <- suppressWarnings(cor(mA, mU, method = "spearman"))
-A("L2 类均值排序一致性（n = ", length(l2lev), " 类）: Spearman rho = ",
+A("L2 class mean ranking consistency (n =", length(l2lev), "Class): Spearman rho =",
   sprintf("%.4f", rho_cls))
 A("")
-A("两算法下的 Top-8 类（按均值降序）：")
+A("Top-8 categories under the two algorithms (in descending order of mean):")
 oA <- order(mA, decreasing = TRUE); oU <- order(mU, decreasing = TRUE)
 A(sprintf("%-4s %-24s %10s   |  %-4s %-24s %10s", "rank", "AddModuleScore", "mean",
           "rank", "AUCell", "AUC"))
@@ -160,9 +160,9 @@ for (k in 1:8) {
 }
 A("")
 
-## ---------------------------------------------------- 5. 6 分量基因方向一致性
+## ---------------------------------------------------- 5. 6-component gene direction consistency
 A("===============================================================================")
-A("-- [5] 6 分量基因与评分的方向一致性（对照 bulk：6 分量应全为正贡献）--")
+A("-- [5] Directional consistency of 6-component genes and scores (Contrast bulk: 6 components should all be positive contributions) --")
 A("===============================================================================")
 A(sprintf("%-10s %8s %10s %10s %10s %8s", "gene", "detect%", "rho_AMS", "rho_AUC", "mean", "sd"))
 dir_ok <- TRUE
@@ -174,14 +174,14 @@ for (g in GENES) {
   if (r1 <= 0) dir_ok <- FALSE
 }
 A("")
-A("所有分量基因与 AddModuleScore 正相关: ", dir_ok,
-  ifelse(dir_ok, "  ✓ 与 bulk 方向一致（PPARG 为 1/6 分量，注意循环性）",
-         "  ⚠️ 存在非正相关分量 → 须追因"))
+A("All component genes are positively correlated with AddModuleScore:", dir_ok,
+  ifelse(dir_ok, "  ✓ same direction as bulk (PPARG is 1/6 of the score; note circularity)",
+         "⚠️ There is a non-positive correlation component → The cause must be traced"))
 A("")
 
 ## ------------------------------------------------------------------ 6. pseudobulk
 A("===============================================================================")
-A("-- [6] pseudobulk 聚合（样本 x L2 / 样本 x 谱系桶）--")
+A("-- [6] pseudobulk aggregation (sample x L2 / sample x lineage bucket) --")
 A("===============================================================================")
 meta$score_ams <- ams
 meta$score_aucell <- aucv
@@ -190,7 +190,7 @@ meta$sample <- paste(meta$patient, meta$tissue, sep = "_")
 bmap <- read.csv(file.path(W, "s5", "L2_to_bucket.csv"), fileEncoding = "UTF-8-BOM")
 bucket_of <- setNames(bmap$bucket, bmap$L2)
 meta$bucket <- unname(bucket_of[meta$L2])
-A("L2 -> 桶 映射缺失数: ", sum(is.na(meta$bucket)), " （应为 0）")
+A("L2 -> bucket mapping missing number:", sum(is.na(meta$bucket)), "(should be 0)")
 
 agg_by <- function(key, tag) {
   key <- factor(key)
@@ -218,23 +218,23 @@ pb_all$sample <- pb_all$key
 write.csv(pb_l2, file.path(OUT, "pseudobulk_sample_x_L2.csv"), row.names = FALSE)
 write.csv(pb_bk, file.path(OUT, "pseudobulk_sample_x_bucket.csv"), row.names = FALSE)
 write.csv(pb_all, file.path(OUT, "pseudobulk_sample.csv"), row.names = FALSE)
-A("写出 pseudobulk：样本xL2 ", nrow(pb_l2), " 行 | 样本x桶 ", nrow(pb_bk),
-  " 行 | 样本 ", nrow(pb_all), " 行  →  _work/s6/")
+A("Writing pseudobulk: sample x L2 ", nrow(pb_l2), " rows | sample x bucket ", nrow(pb_bk),
+  " rows | samples ", nrow(pb_all), " rows  ->  _work/s6/")
 A("")
 
-## ------------------------------------------------------------- 7. 方向判读（描述性）
+## ---------------------------------------------------------- 7. Direction interpretation (descriptive)
 A("===============================================================================")
-A("-- [7] 描述性方向判读（★ 非判决；判决归 Step 7 的 Kitagawa 分解）--")
+A("-- [7] Descriptive direction interpretation (★ non-judgment; judgment belongs to Kitagawa decomposition in Step 7) --")
 A("===============================================================================")
 PAIR <- c("P1", "P4", "P7", "P10", "P14", "P15", "P16")
-## ★ 修正（2026-09-22）：配对内的 WD 是 DDLPS 肿瘤内的高分化成分，标签为 "DDLPS-WD"；
-##   "WDLPS" 是独立的纯高分化病例（P3/P5/P8/P9/P13），与配对无关。
-##   原写法 WD_T <- c("WDLPS") 导致 WD 侧全部取不到 → §7 全 NA（仅影响描述性判读）。
+## ★ Correction (2026-09-22): The WD within the pair is a well-differentiated component within the DDLPS tumor, labeled "DDLPS-WD";
+## "WDLPS" is an independent pure well-differentiated case (P3/P5/P8/P9/P13), independent of pairing.
+## The original writing method WD_T <- c("WDLPS") results in the WD side not being able to be obtained → §7 All NA (only affects descriptive interpretation).
 WD_T <- c("DDLPS-WD"); DD_T <- c("DDLPS-DD")
 pb_all$patient <- sub("_.*$", "", pb_all$sample)
 pb_all$tissue <- sub("^[^_]*_", "", pb_all$sample)
 
-A("(a) 样本级（全体细胞）评分 WD vs DD —— 配对 7 例")
+A("(a) Sample-level (whole cell) score WD vs DD – paired 7 cases")
 A(sprintf("%-6s %12s %12s %10s", "pat", "WD(AMS)", "DD(AMS)", "DD-WD"))
 dd_neg <- 0; nn <- 0
 for (p in PAIR) {
@@ -245,10 +245,10 @@ for (p in PAIR) {
   A(sprintf("%-6s %12.4f %12.4f %10.4f   (n_wd=%d, n_dd=%d)", p, mean(w), mean(d),
             mean(d) - mean(w), length(w), length(d)))
 }
-A("DD < WD 的配对: ", dd_neg, " / ", nn, "   （bulk 侧为 6/8 负，方向一致）")
+A("Paired DD < WD: ", dd_neg, " / ", nn, "   (6/8 negative on the bulk side; same direction)")
 A("")
 
-A("(b) 谱系桶级评分（配对均值）：WD 均值 → DD 均值")
+A("(b) Pedigree bucket-level score (paired mean): WD mean → DD mean")
 A(sprintf("%-10s %12s %12s %10s", "bucket", "WD", "DD", "Delta"))
 for (b in c("Adipose", "Tumor", "Immune", "Stroma")) {
   s <- pb_bk[pb_bk$bucket == b, ]
@@ -258,7 +258,7 @@ for (b in c("Adipose", "Tumor", "Immune", "Stroma")) {
   A(sprintf("%-10s %12.4f %12.4f %10.4f", b, mean(w), mean(d), mean(d) - mean(w)))
 }
 A("")
-A("(c) 关键类 Adipo diff 的评分（样本级），配对 7 例")
+A("(c) Score of key category Adipo diff (sample level), paired 7 cases")
 A(sprintf("%-6s %12s %12s %10s", "pat", "WD", "DD", "DD-WD"))
 s <- pb_l2[pb_l2$L2 == "Adipo diff", ]
 s$patient <- sub("_.*$", "", s$sample); s$tissue <- sub("^[^_]*_", "", s$sample)
@@ -272,18 +272,18 @@ for (p in PAIR) {
 }
 A("")
 
-## ------------------------------------------------------------ 8. 保存与产物
+## ------------------------------------------------------------------ 8. Preservation and products
 A("===============================================================================")
-A("-- [8] 保存产物 --")
+A("-- [8] Save product --")
 A("===============================================================================")
 
-## 细胞级评分表（供 Step 7 复核 / Step 9 出图 join）
+## Cell-level scoring table (for Step 7 review/Step 9 picture join)
 cell <- data.frame(barcode = rownames(meta), patient = meta$patient, tissue = meta$tissue,
                    sample = meta$sample, L1 = meta$L1, L2 = meta$L2,
                    subtype_code = meta$subtype_code, bucket = meta$bucket,
                    score_ams = ams, score_aucell = aucv, stringsAsFactors = FALSE)
 write.csv(cell, gzfile(file.path(OUT, "cell_scores.csv.gz")), row.names = FALSE)
-A("细胞级评分表: _work/s6/cell_scores.csv.gz  (", nrow(cell), " 细胞 x ", ncol(cell), " 列)")
+A("Cell-level score table: _work/s6/cell_scores.csv.gz  (", nrow(cell), " cells x ", ncol(cell), " columns)")
 
 obj$score_ams <- ams
 obj$score_aucell <- aucv
@@ -292,7 +292,7 @@ obj$sample <- meta$sample
 t0 <- Sys.time()
 saveRDS(obj, file.path(W, "s39_seurat.s6.rds"))
 A("s39_seurat.s6.rds  ", round(file.size(file.path(W, "s39_seurat.s6.rds")) / 1048576, 1),
-  " MB   保存耗时 ", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
+  "MB saving time", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1), " s")
 
 sm <- list(
   date = format(Sys.Date()), genes = GENES,
@@ -307,7 +307,7 @@ sm <- list(
 if (requireNamespace("jsonlite", quietly = TRUE)) {
   jsonlite::write_json(sm, file.path(W, "s39_s6_summary.json"),
                        auto_unbox = TRUE, pretty = TRUE)
-  A("s39_s6_summary.json 写出")
+  A("s39_s6_summary.json writes out")
 }
 A("")
 A("===============================================================================")

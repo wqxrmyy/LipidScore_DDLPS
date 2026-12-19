@@ -1,11 +1,11 @@
 ## =============================================================================
-##  S33 · 合并补跑：6A-补（CD36 共定位 + 导出）+ 6D-补（样本级共变）
+## S33 · Combined complementation: 6A-complementation (CD36 colocalization + export) + 6D-complementation (sample-level covariation)
 ##  ---------------------------------------------------------------------------
-##  原因：① 6a2 在 CD36 段因并列值崩溃，6B 输入未导出；
-##        ② 6D 的 UMAP 邻域富集观察值 = 0（肿瘤细胞在嵌入空间与巨噬不相邻）
-##           → 按「不降维」改为**样本级共变**（更有生物学意义的互锁检验）
-##  输入：s39_seurat.s6.rds
-##  输出：fig6_data/expr_tumor.rds、cell_meta_tumor.csv；
+## Reason: ① 6a2 collapsed due to parallel value in the CD36 segment, and the 6B input was not exported;
+## ② UMAP neighborhood enrichment observation value of 6D = 0 (tumor cells are not adjacent to macrophages in the embedded space)
+##           -> Applying the "non-reducing" rule, switch to **sample-level covariation** (a more biologically meaningful test of coupling)
+## Input: s39_seurat.s6.rds
+## Output: fig6_data/expr_tumor.rds, cell_meta_tumor.csv;
 ##        _work/s33_6a3_report.txt、s33_6d2_sample_coupling.csv
 ## =============================================================================
 options(stringsAsFactors = FALSE)
@@ -17,11 +17,11 @@ LOG <- file.path(W, "s33_6a3_report.txt"); if (file.exists(LOG)) file.remove(LOG
 A <- function(...) { s <- paste0(...); cat(s, "\n", sep = ""); cat(s, "\n", sep = "", file = LOG, append = TRUE) }
 
 A("===============================================================================")
-A("S33 合并补跑  6A-补 + 6D-补   ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
+A("S33 combined make-up run 6A-make-up + 6D-make-up", format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
 A("===============================================================================")
 obj <- readRDS(file.path(W, "s39_seurat.s6.rds"))
 md <- obj[[]]
-A("载入: ", paste(dim(obj), collapse = " x "))
+A("Loading:", paste(dim(obj), collapse = " x "))
 A("")
 
 G <- intersect(c("RICTOR", "MTOR", "CD36", "PPARG", "FABP4",
@@ -29,55 +29,55 @@ G <- intersect(c("RICTOR", "MTOR", "CD36", "PPARG", "FABP4",
                  "MRC1", "ARG1", "IL10", "CD163", "SPP1", "APOE", "TREM2", "LYZ"), rownames(obj))
 X <- GetAssayData(obj, assay = "RNA", layer = "data")[G, , drop = FALSE]
 
-## ---------- z 评分（逐基因跨细胞）----------
+## ---------- z-score (gene-by-gene and across cells) ----------
 G5 <- intersect(c("SREBF1", "SCD", "HMGCR", "ACLY", "FASN"), rownames(obj))
 m5 <- as.matrix(GetAssayData(obj, assay = "RNA", layer = "data")[G5, , drop = FALSE])
 z5 <- t(scale(t(m5)))
 md$score_noPPARG <- as.numeric(colMeans(z5, na.rm = TRUE))
 A("A−PPARG: mean=", round(mean(md$score_noPPARG), 4), " sd=", round(sd(md$score_noPPARG), 4),
-  " 与 AUCell rho=", round(suppressWarnings(cor(md$score_noPPARG, md$score_aucell, method = "spearman")), 4))
+  "with AUCell rho=", round(suppressWarnings(cor(md$score_noPPARG, md$score_aucell, method = "spearman")), 4))
 rm(m5, z5); gc(verbose = FALSE)
 
-## ---------- M2 样打分（MRC1/ARG1/IL10；Q11）----------
+## ---------- M2 sample scoring (MRC1/ARG1/IL10; Q11) ----------
 m2g <- intersect(c("MRC1", "ARG1", "IL10"), rownames(obj))
 mm <- as.matrix(GetAssayData(obj, assay = "RNA", layer = "data")[m2g, , drop = FALSE])
 zm <- t(scale(t(mm)))
 md$m2like <- as.numeric(colMeans(zm, na.rm = TRUE))
 rm(mm, zm); gc(verbose = FALSE)
 
-## =========================================================== (A) CD36 共定位
+## =========================================================== (A) CD36 co-localization
 A("===============================================================================")
-A("-- [A] CD36 共定位（检出细胞内四格；承接 6a2 未完成项）--")
+A("-- [A] CD36 co-localization (detection of four intracellular cells; inherited from 6a2 unfinished items) --")
 A("===============================================================================")
 tum <- which(md$L1 == "Tumor cells")
 E <- as.matrix(t(X[, tum, drop = FALSE]))
 for (g in c("RICTOR", "CD36")) {
   v <- E[, g]; pos <- v > 0
   A(sprintf("---- %s ----", g))
-  A(sprintf("  肿瘤细胞内检出 %d / %d (%.2f%%)", sum(pos), length(pos), 100 * mean(pos)))
-  if (sum(pos) < 200) { A("  过小，跳过"); next }
+  A(sprintf("  detected in tumor cells %d / %d (%.2f%%)", sum(pos), length(pos), 100 * mean(pos)))
+  if (sum(pos) < 200) { A("Too small, skip"); next }
   sv <- md$score_aucell[tum][pos]
   q <- quantile(sv, .75); qg <- quantile(v[pos], .75)
   hiS <- sv >= q; hiG <- v[pos] >= qg
-  A(sprintf("  检出细胞内 评分高 %d (%.1f%%) | %s高 %d (%.1f%%) | 交集 %d (%.1f%%) 观察/期望=%.3f",
+  A(sprintf("  high score among detected cells %d (%.1f%%) | high %s %d (%.1f%%) | intersection %d (%.1f%%) observed/expected=%.3f",
             sum(hiS), 100 * mean(hiS), g, sum(hiG), 100 * mean(hiG),
             sum(hiS & hiG), 100 * mean(hiS & hiG), mean(hiS & hiG) / (mean(hiS) * mean(hiG))))
   ft <- fisher.test(table(hiS, hiG))
   A(sprintf("  Fisher OR = %.3f  P = %.3g", ft$estimate, ft$p.value))
-  # 剂量关系（秩三分位；分层基准与 pos 同为「全部肿瘤细胞」）
+  # Dose relationship (rank tertiles; stratification basis and pos are the same as "all tumor cells")
   sv_all <- md$score_aucell[tum]
   rk <- rank(sv_all, ties.method = "first")
   tt <- cut(rk, breaks = c(0, length(rk) / 3, 2 * length(rk) / 3, length(rk)),
             labels = c("low", "mid", "high"), include.lowest = TRUE)
   dr <- tapply(pos, tt, mean)
-  A("  评分三分位下的检出率（分母=全部肿瘤细胞）: ",
+  A("Detection rate under scoring tertiles (denominator = all tumor cells):",
     paste(sprintf("%s=%.1f%%", names(dr), 100 * dr), collapse = "  "))
   A("")
 }
 
-## =========================================================== (B) 导出 6B 输入
+## =========================================================== (B) Export 6B Input
 A("===============================================================================")
-A("-- [B] 导出 6B 输入 --")
+A("-- [B] Export 6B input --")
 A("===============================================================================")
 Xt <- X[, tum, drop = FALSE]
 saveRDS(Xt, file.path(D, "expr_tumor.rds"))
@@ -88,17 +88,17 @@ cm <- data.frame(barcode = colnames(Xt), patient = md$patient[tum], tissue = md$
                  score_noPPARG = md$score_noPPARG[tum], m2like = md$m2like[tum],
                  bucket = md$bucket[tum], stringsAsFactors = FALSE)
 write.csv(cm, file.path(D, "cell_meta_tumor.csv"), row.names = FALSE, fileEncoding = "UTF-8-BOM")
-A("expr_tumor.rds: ", nrow(Xt), " 基因 x ", ncol(Xt), " 细胞（log1p CP10K）")
-A("cell_meta_tumor.csv: ", nrow(cm), " 行（含 score_noPPARG / m2like）")
+A("expr_tumor.rds: ", nrow(Xt), "gene x", ncol(Xt), "cells (log1p CP10K)")
+A("cell_meta_tumor.csv: ", nrow(cm), " rows (with score_noPPARG / m2like)")
 A("")
 
-## =========================================================== (C) 6D-补：样本级共变
+## =========================================================== (C) 6D-Supplement: Sample-level covariation
 A("===============================================================================")
-A("-- [C] 6D-补：样本级共变（肿瘤细胞评分 vs 巨噬细胞状态）--")
+A("-- [C] 6D-Supplement: Sample-level covariation (tumor cell score vs macrophage status) --")
 A("===============================================================================")
-A("  说明：6D 的 UMAP 邻域富集观察值=0（肿瘤细胞与巨噬在嵌入空间不相邻）→ 几何邻接不可用；")
-A("        改测『同一取样内 肿瘤细胞评分均值』与『巨噬细胞 M2 样打分/CD36 表达均值』的共变。")
-A("        这是**取样级表达关联**，不是空间邻接（措辞纪律：全文禁用 spatial）。")
+A("Note: 6D UMAP neighborhood enrichment observation value = 0 (tumor cells and macrophages are not adjacent in the embedding space) → geometric adjacency is not available;")
+A("        Instead tests the co-variation of 'mean tumor-cell score per sampling' with 'mean macrophage M2-like score / CD36 expression'.")
+A("This is **sampling-level expression association**, not spatial contiguity (wording rules: spatial is disabled throughout the text).")
 A("")
 key <- paste(md$patient, md$tissue, sep = "_")
 smp <- sort(unique(key))
@@ -119,7 +119,7 @@ for (k in smp) {
     stringsAsFactors = FALSE)
 }
 CP <- do.call(rbind, rows)
-A("  可用取样数 = ", nrow(CP), "（要求 肿瘤>=20 细胞且 巨噬>=5 细胞）")
+A("Available samples =", nrow(CP), "(requires tumor>=20 cells and macrophage>=5 cells)")
 A("")
 A(sprintf("  %-14s %7s %7s %11s %11s %11s", "sample", "n_tum", "n_mac", "tum_score", "mac_M2like", "mac_CD36"))
 for (i in seq_len(nrow(CP)))
@@ -130,7 +130,7 @@ pairs_c <- list(
   c("tumor_score", "mac_m2like"), c("tumor_score", "mac_CD36"),
   c("tumor_score", "mac_RICTOR"), c("tumor_score", "mac_PPARG"),
   c("tumor_score_noPP", "mac_m2like"), c("tumor_score_noPP", "mac_CD36"))
-A("  -- 取样级 Spearman 相关（n = ", nrow(CP), "）--")
+A("-- Sampling-level Spearman correlation (n =", nrow(CP), "）--")
 A(sprintf("  %-32s %10s %11s", "pair", "rho", "P"))
 cpl <- list()
 for (p in pairs_c) {
@@ -142,6 +142,6 @@ for (p in pairs_c) {
 write.csv(CP, file.path(W, "s33_6d2_sample_coupling.csv"), row.names = FALSE)
 write.csv(do.call(rbind, cpl), file.path(W, "s33_6d2_coupling_corr.csv"), row.names = FALSE)
 A("")
-A("写出 s33_6d2_sample_coupling.csv / s33_6d2_coupling_corr.csv")
+A("Writing s33_6d2_sample_coupling.csv / s33_6d2_coupling_corr.csv")
 A("")
 A("DONE_S33_6A3")

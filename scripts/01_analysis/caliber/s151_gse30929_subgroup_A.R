@@ -1,9 +1,9 @@
 # s151_gse30929_subgroup_A.R
-# 目的：在现稿采用的 A 基准（6 基因 z 分均值，与 s144 完全同源）上，
-#       重算 GSE30929 的亚组读数 —— 因为 s150/CSV 那套（r=0.776 的旧向量）
-#       不能与现稿混用。
-# 产出：_work/s148_out/s151_gse30929_subgroup_A.csv（幂等覆盖）
-# 口径：C-index 风险约定（reverse = TRUE，高分 = 风险高）
+# Purpose: on the score A benchmark used by the current manuscript (mean z of the 6 genes, identical to s144),
+#       recompute the GSE30929 subgroup readouts -- the s150/CSV version (the older vector, r=0.776)
+#       cannot be mixed with the current manuscript.
+# Output: _work/s148_out/s151_gse30929_subgroup_A.csv (overwritten; idempotent)
+# Convention: C-index risk convention (reverse = TRUE, high score = higher risk)
 
 suppressPackageStartupMessages(library(survival))
 B   <- file.path(Sys.getenv("LPS_DATA_ROOT", "."), "2", "raw", "bulk")
@@ -16,8 +16,8 @@ z <- t(scale(t(e)))
 A <- colMeans(z, na.rm = TRUE)
 cl$A_score <- as.numeric(A[cl$sample])
 
-cat("=== 基准 ===\n")
-cat(sprintf("A(重建) vs rds LipidScore: r = %.4f  [与 s144 一致即视为同基准]\n",
+cat("=== benchmark ===\n")
+cat(sprintf("A (reconstructed) vs rds LipidScore: r = %.4f  [same benchmark if it matches s144]\n",
             cor(cl$A_score, cl$LipidScore, use = "complete.obs")))
 
 fitset <- function(x, label) {
@@ -43,18 +43,18 @@ fitset <- function(x, label) {
              stringsAsFactors = FALSE)
 }
 
-cat("\n=== A 基准下的分层读数 ===\n")
+cat("\n=== stratified readouts under benchmark A ===\n")
 res <- list()
 res[["all"]] <- fitset(cl, "A: all (n=140)")
 res[["dd"]]  <- fitset(cl[cl$subtype == "dedifferentiated", ], "A: DDLPS (n=40)")
 res[["wd"]]  <- fitset(cl[grepl("well", cl$subtype, ignore.case = TRUE), ], "A: WD (n=52)")
 R <- do.call(rbind, res)
 
-cat("\n=== 亚组 x 分组 ===\n")
+cat("\n=== subgroup x group ===\n")
 cl$grp <- factor(ifelse(cl$A_score > median(cl$A_score), "High", "Low"), levels = c("Low", "High"))
 print(table(cl$subtype, cl$grp))
 
-cat("\n=== 对比：同一亚组在旧 CSV 向量上（仅供诊断，不入稿） ===\n")
+cat("\n=== comparison: the same subgroup on the old CSV vector (diagnostic only, not reported) ===\n")
 old <- read.csv(file.path(B, "GSE30929_Score_all.csv"), stringsAsFactors = FALSE)
 olddd <- old[old$subtype == "dedifferentiated", ]
 cxo <- coxph(Surv(as.numeric(OS_time), as.numeric(OS_status)) ~
@@ -62,11 +62,11 @@ cxo <- coxph(Surv(as.numeric(OS_time), as.numeric(OS_status)) ~
                       levels = c("Low", "High")), data = olddd)
 cco <- concordance(Surv(as.numeric(olddd$OS_time), as.numeric(olddd$OS_status)) ~ olddd$LipidScore,
                    reverse = TRUE)
-cat(sprintf("旧CSV 向量 DDLPS: HR=%.4f  C=%.4f   (s150 复现值 HR=1.9071 C=0.5527)\n",
+cat(sprintf("old CSV vector DDLPS: HR=%.4f  C=%.4f   (value reproduced by s150: HR=1.9071 C=0.5527)\n",
             unname(summary(cxo)$conf.int["factor(ifelse(LipidScore > median(LipidScore), \"High\", \"Low\"), levels = c(\"Low\", \"High\"))High", "exp(coef)"]),
             cco$concordance))
 
 dir.create(dirname(OUT), recursive = TRUE, showWarnings = FALSE)
 if (file.exists(OUT)) file.remove(OUT)
 write.csv(R, OUT, row.names = FALSE)
-cat("\n落盘:", OUT, "\n")
+cat("\nwrote:", OUT, "\n")

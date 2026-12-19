@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-S33 · S32-a'  「评分 A ↔ mTORC2 轴」混杂核查（不降维版）
+S33 · S32-a' "Score A ↔ mTORC2 axis" hybrid verification (non-reducing version)
 
-目的：把主交付件 §10 实测到的 r(RICTOR)=+0.5493 / r(MTOR)=+0.5585 做成**稳健**结果，
-      并主动排除三类混杂：肿瘤纯度、CN 簇、脂肪含量（adipogenic 对照）。
-      全部为加固步骤（非降级），任一稳健性检验不通过都如实登记而不隐藏。
+Purpose: To make r(RICTOR)=+0.5493 / r(MTOR)=+0.5585 measured in the main manual §10 into a **robust** result,
+      and actively exclude three categories of confounding: tumor purity, CN clusters, and fat content (adipogenic control).
+      All are reinforcement steps (not downgrading). If any robustness test fails, it will be registered truthfully and not hidden.
 
-口径（全部沿用项目既有实现，不另立方）：
-  · 评分 = TCGA_Score.csv 唯一（D18 锁 A）
-  · 纯度 = TCGA_clinical_real.csv 的 paper_purity（论文实测值，非 ESTIMATE 推测）
+Convention (all implementations of the project will be used, no new implementations will be made):
+  · Score = TCGA_Score.csv Unique (D18 Lock A)
+  · Purity = paper_purity of TCGA_clinical_real.csv (actual measured value in the paper, not ESTIMATE estimate)
   · CN  = paper_CN.cluster / paper_ploidy
-  · 偏相关 = 残差化 OLS（沿用 d7_purity.py 的 partial_corr 写法）
-  · 基因由 ENSG 定位（s32_strata_probe.R 已核验的 ID），不凭印象硬编码
-输出：_work/s33_a_prime.json / _work/s33_a_prime.txt
+  · Partial correlation = residual OLS (follow the partial_corr writing method of d7_purity.py)
+  · Genes are located by ENSG (s32_strata_probe.R verified ID), not hard-coded based on impressions
+Output: _work/s33_a_prime.json / _work/s33_a_prime.txt
 """
 import os, csv, json, math
 import numpy as np
@@ -25,7 +25,7 @@ lines = []
 def L(s=''):
     print(s); lines.append(s)
 
-# ---------------------------------------------------------------- 输入
+# --------------------------------------------------------------------- Enter
 score = {r['Sample']: float(r['Score']) for r in
          csv.DictReader(open(os.path.join(RAW, 'TCGA_Score.csv'), encoding='utf-8-sig'))}
 cl = list(csv.DictReader(open(os.path.join(RAW, 'TCGA_clinical_real.csv'), encoding='utf-8-sig')))
@@ -37,7 +37,7 @@ def num(x):
     except Exception:
         return None
 
-# 基因：ENSG 已由 s32_strata_probe.R 核验；ADIPOQ/PLIN1/CPT1A 来自 d7_purity.py
+# Genes: ENSG verified by s32_strata_probe.R; ADIPOQ/PLIN1/CPT1A from d7_purity.py
 ENS = {
     'RICTOR': 'ENSG00000133030', 'MTOR': 'ENSG00000198793', 'CD36': 'ENSG00000135218',
     'PPARG': 'ENSG00000132170', 'FABP4': 'ENSG00000170323',
@@ -51,9 +51,9 @@ idx = {str(i).split('.')[0]: str(i) for i in df.index}
 cols = [str(c) for c in df.columns]
 
 missing = [g for g, e in ENS.items() if e not in idx]
-L('S33 S32-a\' 「评分 A ↔ mTORC2 轴」混杂核查')
+L('S33 S32-a\' "score A vs mTORC2 axis" confounding check')
 L('=' * 78)
-L('基因可得性：%s' % ('全部命中 ✓' if not missing else '★缺失 %s' % missing))
+L('Gene availability: %s' % ('All hits ✓' if not missing else '★Missing %s' % missing))
 L('')
 
 E = {}
@@ -70,9 +70,9 @@ for g, e in ENS.items():
                 pass
     E[g] = vals
 
-# ------------------------------------------------------- 偏相关工具
+# ------------------------------------------------------- Partially related tools
 def partial_corr(x, y, zs):
-    """控制一个或多个协变量后的偏相关（残差化）"""
+    """Partial correlation after controlling for one or more covariates (residualization)"""
     X = np.asarray(x, float); Y = np.asarray(y, float)
     Z = np.column_stack([np.ones(len(X))] + [np.asarray(z, float) for z in zs])
     k = Z.shape[1] - 1
@@ -84,7 +84,7 @@ def partial_corr(x, y, zs):
     rx, ry = resid(X), resid(Y)
     n = len(X)
     if rx.std() == 0 or ry.std() == 0:
-        return {'n': n, 'partial_r': None, 'p': None, 'note': '零变异，不可估计'}
+        return {'n': n, 'partial_r': None, 'p': None, 'note': 'Zero variation, cannot be estimated'}
     r, _ = stats.pearsonr(rx, ry)
     d = n - 2 - k
     if d < 1 or abs(r) >= 1:
@@ -93,8 +93,8 @@ def partial_corr(x, y, zs):
     p = float(2 * stats.t.sf(abs(t), d))
     return {'n': n, 'k_cov': k, 'partial_r': round(float(r), 4), 'p': round(p, 5)}
 
-# ------------------------------------------------- 主分析：raw + 三种校正
-L('【主表】评分 A 与轴基因的关联：raw / 控制纯度 / 控制纯度+CN / 控制纯度+脂肪含量')
+# -------------------------------------------------- Primary analysis: raw + three corrections
+L('[Main table] Association of score A with axis genes: raw / purity-adjusted / purity+CN adjusted / purity+fat content adjusted')
 L('%-9s %5s %16s %20s %20s %22s' % ('gene', 'n', 'raw r (P)', 'adj purity', 'adj purity+CN', 'adj purity+ADIPOQ'))
 L('-' * 100)
 
@@ -118,20 +118,20 @@ for g in ['RICTOR', 'MTOR', 'CD36', 'PPARG', 'FABP4', 'CPT1A', 'PLIN1']:
     x, y, pu, cn, ad = build(g)
     m = [i for i, v in enumerate(pu) if v is not None]
     if len(m) < 10:
-        L('%-9s 样本不足 (%d)' % (g, len(m))); continue
+        L('%-9s Insufficient samples (%d)' % (g, len(m))); continue
     xa = [x[i] for i in m]; ya = [y[i] for i in m]; za = [pu[i] for i in m]
     cna = [cn[i] for i in m]; ada = [ad[i] for i in m]
     raw_r, raw_p = stats.pearsonr(xa, ya)
     rec = {'n': len(m), 'raw_r': round(float(raw_r), 4), 'raw_p': round(float(raw_p), 5)}
 
-    # (1) 控制纯度
+    # (1) Control purity
     rec['adj_purity'] = partial_corr(xa, ya, [za])
-    # (2) 控制纯度 + CN 簇（CN 有缺失则只在有值子集上做）
+    # (2) Control purity + CN cluster (if CN is missing, only do it on the valuable subset)
     m2 = [i for i in range(len(xa)) if cna[i] is not None]
     rec['adj_purity_CN'] = partial_corr([xa[i] for i in m2], [ya[i] for i in m2],
                                         [[za[i] for i in m2], [cna[i] for i in m2]]) if len(m2) >= 12 else None
     rec['n_purity_CN'] = len(m2)
-    # (3) 控制纯度 + ADIPOQ（脂肪含量对照：若仍显著 → 非单纯脂肪含量）
+    # (3) Control purity + ADIPOQ (fat content control: if still significant → not pure fat content)
     m3 = [i for i in range(len(xa)) if ada[i] is not None]
     rec['adj_purity_ADIPOQ'] = partial_corr([xa[i] for i in m3], [ya[i] for i in m3],
                                             [[za[i] for i in m3], [ada[i] for i in m3]]) if len(m3) >= 12 else None
@@ -139,7 +139,7 @@ for g in ['RICTOR', 'MTOR', 'CD36', 'PPARG', 'FABP4', 'CPT1A', 'PLIN1']:
 
     def fmt(d):
         if not d or d.get('partial_r') is None:
-            return '(不可估计)'
+            return '(cannot be estimated)'
         return 'r=%+.4f P=%.3g' % (d['partial_r'], d['p'])
     L('%-9s %5d %16s %20s %20s %22s' % (
         g, len(m), 'r=%+.4f P=%.3g' % (raw_r, raw_p),
@@ -147,9 +147,9 @@ for g in ['RICTOR', 'MTOR', 'CD36', 'PPARG', 'FABP4', 'CPT1A', 'PLIN1']:
 rep['main'] = main
 L('')
 
-# ------------------------------------------------------- 留一法（LOO）
-L('【留一法】逐个剔除样本后 raw r 的稳定性（n-1）')
-L('%-9s %10s %10s %12s %10s %10s  %s' % ('gene', 'r_full', 'r_min', 'r_max', 'sign_flip', 'P_max', '结论'))
+# ---------------------------------------------------------- Leave one out (LOO)
+L('[Leave one out method] Stability of raw r after eliminating samples one by one (n-1)')
+L('%-9s %10s %10s %12s %10s %10s  %s' % ('gene', 'r_full', 'r_min', 'r_max', 'sign_flip', 'P_max', 'in conclusion'))
 L('-' * 96)
 loo = {}
 for g in ['RICTOR', 'MTOR', 'CD36']:
@@ -166,8 +166,8 @@ for g in ['RICTOR', 'MTOR', 'CD36']:
         rs.append(r); ps.append(p)
     rs = np.array(rs); ps = np.array(ps)
     flip = bool((rs.min() < 0) or (rs.max() > 0) and (rs.min() * rs.max() < 0))
-    concl = '★稳健（全部同号且 P_max<0.05）' if (not flip and ps.max() < 0.05) else \
-            ('方向一致但个别不显著' if not flip else '★存在翻转 → 不稳健')
+    concl = '★Robust (all with the same number and P_max<0.05)' if (not flip and ps.max() < 0.05) else \
+            ('The direction is consistent but not significant individually.' if not flip else '★There is flipping → Unstable')
     loo[g] = {'r_full': round(float(rs.mean()), 4), 'r_min': round(float(rs.min()), 4),
               'r_max': round(float(rs.max()), 4), 'sign_flip': flip,
               'p_max': round(float(ps.max()), 5), 'conclusion': concl}
@@ -176,8 +176,8 @@ for g in ['RICTOR', 'MTOR', 'CD36']:
 rep['leave_one_out'] = loo
 L('')
 
-# --------------------------------------------- CN 簇分层（评分 vs 轴基因在簇内是否仍相关）
-L('【CN 簇内关联】按 paper_CN.cluster 分层，簇内再测 r（簇内纯度同质，可去 CN 混杂）')
+# --------------------------------------------- CN cluster stratification (score vs whether axis genes are still relevant within the cluster)
+L('[CN intra-cluster correlation] Stratify according to paper_CN.cluster, and then measure r within the cluster (the purity within the cluster is homogeneous, and CN mixing can be removed)')
 L('%-9s %6s %6s %16s' % ('gene', 'CN', 'n', 'within-cluster r (P)'))
 L('-' * 46)
 cn_tab = {}
@@ -194,7 +194,7 @@ for g in ['RICTOR', 'MTOR', 'CD36']:
     for k in sorted(grp):
         ii = grp[k]
         if len(ii) < 8:
-            L('%-9s %6d %6d  (过小，跳过)' % (g, k, len(ii)))
+            L('%-9s %6d %6d (too small, skip)' % (g, k, len(ii)))
             continue
         r, p = stats.pearsonr([x[i] for i in ii], [y[i] for i in ii])
         cn_tab[g][k] = {'n': len(ii), 'r': round(float(r), 4), 'p': round(float(p), 5)}
@@ -202,8 +202,8 @@ for g in ['RICTOR', 'MTOR', 'CD36']:
 rep['within_CN_cluster'] = cn_tab
 L('')
 
-# --------------------------------------- 评分自身 vs 纯度 / CN（混杂源画像）
-L('【混杂源画像】评分 A 自身与纯度、CN 簇、脂肪含量的关系')
+# --------------------------------------- Score itself vs Purity/CN (Promiscuous Source Portrait)
+L('[Hybrid Source Portrait] The relationship between score A itself and purity, CN clusters, and fat content')
 def pair(a_map, b_get, tag):
     xs, ys = [], []
     for c, s in score.items():
@@ -212,7 +212,7 @@ def pair(a_map, b_get, tag):
             continue
         xs.append(s); ys.append(b)
     if len(xs) < 10:
-        L('  %-24s 样本不足 (%d)' % (tag, len(xs))); return None
+        L('%-24s Insufficient samples (%d)' % (tag, len(xs))); return None
     r, p = stats.pearsonr(xs, ys)
     rs, ps = stats.spearmanr(xs, ys)
     L('  %-24s n=%d  Pearson r=%+.4f P=%.3g | Spearman rho=%+.4f P=%.3g' % (tag, len(xs), r, p, rs, ps))
@@ -223,13 +223,13 @@ prof['score_vs_purity'] = pair(score, lambda c: num(cli.get(c, {}).get('paper_pu
 prof['score_vs_CNcluster'] = pair(score, lambda c: num(cli.get(c, {}).get('paper_CN.cluster')), 'score vs paper_CN.cluster')
 prof['score_vs_ADIPOQ'] = pair(score, lambda c: E.get('ADIPOQ', {}).get(c), 'score vs ADIPOQ')
 prof['score_vs_PLIN1'] = pair(score, lambda c: E.get('PLIN1', {}).get(c), 'score vs PLIN1')
-prof['score_vs_MKI67'] = pair(score, lambda c: E.get('MKI67', {}).get(c), 'score vs MKI67 (增殖对照)')
-prof['score_vs_MDM2'] = pair(score, lambda c: E.get('MDM2', {}).get(c), 'score vs MDM2 (扩增对照)')
+prof['score_vs_MKI67'] = pair(score, lambda c: E.get('MKI67', {}).get(c), 'score vs MKI67 (proliferation control)')
+prof['score_vs_MDM2'] = pair(score, lambda c: E.get('MDM2', {}).get(c), 'score vs MDM2 (amplification control)')
 rep['confounder_profile'] = prof
 L('')
 
-# ------------------------------------------------------- 生存相关（为 6F 打底）
-L('【6F 前置】评分 / RICTOR / CD36 与 OS 的单变量 Cox（n=50）')
+# --------------------------------------------------------------- Survival related (base for 6F)
+L('[6F prerequisite] Univariable Cox of score / RICTOR / CD36 with OS (n=50)')
 try:
     from lifelines import CoxPHFitter
     import pandas as pd
@@ -255,10 +255,10 @@ try:
             v, cph_[v]['HR'], cph_[v]['CI95'][0], cph_[v]['CI95'][1], cph_[v]['P']))
     rep['cox_univariate'] = cph_
 except ImportError:
-    L('  lifelines 未安装（跳过；6F 用 R survival 做）')
+    L('lifelines is not installed (skip; 6F is done with R survival)')
 L('')
 
 json.dump(rep, open(os.path.join(OUT, 's33_a_prime.json'), 'w', encoding='utf-8'),
           ensure_ascii=False, indent=2)
 open(os.path.join(OUT, 's33_a_prime.txt'), 'w', encoding='utf-8').write('\n'.join(lines))
-print('\n[写出] s33_a_prime.json / s33_a_prime.txt')
+print('\n[written] s33_a_prime.json / s33_a_prime.txt')

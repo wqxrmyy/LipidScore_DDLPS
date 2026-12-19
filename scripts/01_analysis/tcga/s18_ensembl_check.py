@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""S18：核对审计链所用全部 Ensembl ID 与官方符号是否一致"""
+"""S18: Check whether all Ensembl IDs used in the audit chain are consistent with official symbols"""
 import json, urllib.request, os
 
 CAND = {
@@ -37,7 +37,7 @@ with urllib.request.urlopen(req, timeout=60) as r:
 OUT = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work", "s18_ensembl_ids.json")
 json.dump(res, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
-print('=== Ensembl 官方判定 ===')
+print('=== Ensembl official decision ===')
 for label, ids in CAND.items():
     for i in ids:
         d = res.get(i) or {}
@@ -45,14 +45,14 @@ for label, ids in CAND.items():
         chr_ = d.get('seq_region_name', '?')
         desc = (d.get('description') or '')[:55]
         ok = 'OK  ' if sym == label else 'MISMATCH'
-        print(f'{ok} label={label:<8} id={i} -> 官方符号 {sym:<10} chr{chr_:<3} {desc}')
+        print(f'{ok} label={label:<8} id={i} -> official symbol {sym:<10} chr{chr_:<3} {desc}')
 print()
 print('saved ->', OUT)
 
-# 汇总不一致项
+# Summarize inconsistencies
 bad = [(l, i, (res.get(i) or {}).get('display_name')) for l, ids in CAND.items() for i in ids
        if (res.get(i) or {}).get('display_name') != l]
 print()
-print('=== 不一致清单 ===')
+print('=== List of inconsistencies ===')
 for l, i, s in bad:
-    print(f'  {l} 被写成 {i}，实为 {s}')
+    print(f'{l} is written as {i}, but is actually {s}')

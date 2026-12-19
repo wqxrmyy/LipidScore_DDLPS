@@ -1,4 +1,4 @@
-# site（解剖部位）在配对患者内部是否为常量 + Adipo diff 分布预备
+# Whether site (anatomical site) is constant within paired patients + Adipo diff distribution preparation
 import gzip, os, collections
 
 G = os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work", "gse221493")
@@ -23,8 +23,8 @@ def p(s=''):
     print(s); w.write(s + '\n')
 
 PAIRS = ['P1', 'P4', 'P7', 'P10', 'P14', 'P15', 'P16']
-p('== site 在配对患者内部的一致性 ==')
-p('%-6s %-12s %-18s %8s | %-12s %-18s %8s | site一致?' % (
+p('== site consistency within paired patients ==')
+p('%-6s %-12s %-18s %8s | %-12s %-18s %8s | site consistent?' % (
     'pat', 'WD tissue', 'WD site', 'nWD', 'DD tissue', 'DD site', 'nDD'))
 ok = 0
 for pa in PAIRS:
@@ -37,13 +37,13 @@ for pa in PAIRS:
         pa, 'DDLPS-WD', ws, tot.get((pa, 'DDLPS-WD'), 0),
         'DDLPS-DD', ds, tot.get((pa, 'DDLPS-DD'), 0), 'YES' if same else 'NO'))
 p('')
-p('配对内 site 一致的患者数: %d / %d' % (ok, len(PAIRS)))
+p('patients with consistent site within pairs: %d / %d' % (ok, len(PAIRS)))
 p('')
-p('== 各样本 site 一览 ==')
+p('== List of each sample site ==')
 for (pa, ti), c in sorted(mn.items()):
     p('  %-5s %-12s %-18s %7d' % (pa, ti, ','.join(c), tot[(pa, ti)]))
 p('')
-p('== Adipo diff 在 7 个配对患者中的分布（col7/L2 == "Adipo diff"）==')
+p('== Distribution of Adipo diff across the 7 paired patients (col7/L2 == "Adipo diff") ==')
 p('%-6s %8s %8s %8s %8s' % ('pat', 'nWD', 'nDD', 'adiWD', 'adiDD'))
 for pa in PAIRS:
     p('%-6s %8d %8d %8d %8d' % (

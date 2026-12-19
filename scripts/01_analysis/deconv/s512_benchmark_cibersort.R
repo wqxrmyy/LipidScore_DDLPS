@@ -5,9 +5,9 @@
 # calculation or assertion was changed.
 # ---------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
-# s512_benchmark_cibersort.R —— 在 s504 的 72 个已知真值混合物上跑 CIBERSORT（nu-SVR）
-# 与 MuSiC / NNLS 同一批混合物、同一真值，可直接比 RMSE / 偏差 / 斜率。
-# 不做置换检验（基准不需要 p 值），故每个样本只拟合 3 个 nu。
+# s512_benchmark_cibersort.R -- run CIBERSORT (nu-SVR) on the 72 ground-truth mixtures of s504
+# Same mixtures and same truth as MuSiC / NNLS, so RMSE / bias / slope are directly comparable.
+# No permutation test (the benchmark does not need p-values), so each sample is fitted at 3 nu values only.
 
 # paths -- repository layout, see DATA_SOURCES.md
 RES  <- file.path(Sys.getenv("LPS_DATA_ROOT", "."), "results")

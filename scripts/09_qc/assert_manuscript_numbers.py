@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 # ==========================================================================
-# ENGLISH SUMMARY - the detailed notes below are in the author working language
-# and are left unchanged on purpose (they record analysis-convention decisions).
-# Purpose : Three-layer assertion over the per-sample tables in results/ for
-#           the manuscript that release v1.2.0 accompanies.
+# Purpose : Three-layer assertion over the per-sample tables in results/ for the
+#           manuscript that release v1.2.0 accompanies.
+
+
 #   L1  reported values  - every headline number that is a function of a
 #                          per-sample table is recomputed and compared with the
 #                          value the manuscript prints (at the printed precision)
@@ -19,21 +19,21 @@
 # Requires: results/ (not shipped; written by scripts/01_analysis/deconv/ and
 #           scripts/01_analysis/fig_inputs/). Standard library only.
 # ==========================================================================
-"""v1.2.0 稿件数值断言 —— 以 results/ 下的逐样本表为唯一依据。
+"""Assertions for the numbers printed in the manuscript (v1.2.0).
 
-v1.1.0 的版本断言的是 2026-11 旧稿的配对 Δ（−0.587 / P=0.078125 / AUC 0.249），
-那些数现稿已不再报告，随 scripts/07_bulk_validation/ 一起退役。本版按现稿重写：
-
-  L1  稿件印出的每个可由逐样本表重算的数（相关系数、组均值、SD、斜率、RMSE、
-      Spearman、零值计数对应的比例）都在这里从表里重算并与印刷值比对
-  L2  设计计数与表间一致性：n、分区计数、72 混合设计（4 患者 × 6 比例 × 3 重复）、
-      31/53 与 22/53、同一列在不同表里必须逐位相同
-  L3  可选：--manuscript 给一份主稿 md，确认正文确实印着这些数
-
-模型量（偏相关、Cox 风险比、C-index 增量）不在本脚本里重拟合：偏相关由
-scripts/02_figures/fig4/fig4.R 断言，Cox 由 scripts/01_analysis/deconv/s513_gates_tcga.R
-打印、fig4/fig4.R 引用。
-"""
+Uses the per-sample tables in results/ as the only source. The v1.1.0 assertions
+targeted the paired Delta of the 2026-11 manuscript (-0.587 / P=0.078125 / AUC
+0.249); those numbers are no longer reported and were retired with
+  scripts/07_bulk_validation/. This version was rewritten for the current paper:
+  L1  every number that can be recomputed from the per-sample tables (correlation,
+      group means, SD, slope, RMSE, Spearman rho, zero-value proportions) is
+      recomputed here and compared with the printed value;
+  L2  design counts and cross-table consistency: n, partition counts, the
+      72-mixture design (4 patients x 6 proportions x 3 replicates), 31/53 and
+      22/53, and identical values of the same column across tables;
+  L3  optional (--manuscript PATH): the text really prints those numbers.
+Model-based quantities (partial correlation, Cox HR, C-index increment) are not
+refitted here: fig4/fig4.R asserts partial correlation, s513 prints Cox."""
 import argparse
 import csv
 import math

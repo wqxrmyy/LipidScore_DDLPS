@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""D7 第二步：核查 MDM2 状态的三种可能来源，并定位手稿 R=-0.102/P=0.48 的真实出处。
-   来源1: TCGA CNA 列（已验证为近常量）
-   来源2: TCGA 表达矩阵中的 MDM2 表达（本脚本重点）
-   来源3: 12q13-15 共扩增伙伴基因
+"""D7 Step 2: Verify three possible sources of MDM2 status and locate the true source of the manuscript R=-0.102/P=0.48.
+   Source 1: TCGA CNA column (verified as near constant)
+   Source 2: MDM2 expression in TCGA expression matrix (focus of this script)
+   Source 3: 12q13-15 co-amplified partner genes
 """
 import os, json, math
 import numpy as np
@@ -33,7 +33,7 @@ score = {r['Sample']: float(r['Score']) for r in srows}
 def k3(b):
     return '-'.join(str(b).split('-')[:3])
 
-# ---- 表达矩阵 ----
+# ---- Expression matrix ----
 for fn in ['TCGA_LPS_real_log2cpm.rds', 'TCGA_LPS_real_counts_filtered.rds', 'TCGA_6genes_expr.rds']:
     p = os.path.join(RAW, fn)
     if not os.path.exists(p): continue
@@ -47,7 +47,7 @@ for fn in ['TCGA_LPS_real_log2cpm.rds', 'TCGA_LPS_real_counts_filtered.rds', 'TC
             'cols_head': [str(c) for c in list(df.columns[:4])]}
     genes = [str(g) for g in df.index]
     cols = [str(c) for c in df.columns]
-    # 判断方向：基因在 index 还是 column
+    # Determine the direction: whether the gene is in index or column
     orient = 'genes_as_index' if any('MDM2' == g or g.upper().startswith('MDM2') for g in genes) else 'genes_as_columns'
     info['orient'] = orient
     info['n_genes'] = df.shape[0] if orient == 'genes_as_index' else df.shape[1]

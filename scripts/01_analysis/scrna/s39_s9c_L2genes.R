@@ -1,26 +1,26 @@
 # ============================================================
-# Step 9c · L2 层基因表达（面板 C/D 的判读依据 + 关键核查）
-#   目的：看清 「评分高分类」与「注释为 Adipo diff 的类」到底表达什么
-#   抽 6 个评分基因 + 3 个脂肪身份锚基因（Step 2 已定：FABP4 / CD36 / PPARG）
-#   ⚠️ 本脚本只做描述，不做任何过滤/取舍；输出供人工判读
+# Step 9c · L2 layer gene expression (interpretation basis for panel C/D + key verification)
+# Purpose: See clearly what "high-scoring categories" and "categories annotated as Adipo diff" express
+# Extract 6 scoring genes + 3 fat identity anchor genes (Step 2 has been determined: FABP4 / CD36 / PPARG)
+# ⚠️ This script only describes, without any filtering/choosing; the output is for manual interpretation
 # ============================================================
 suppressWarnings(suppressMessages({library(Seurat); library(Matrix)}))
 W <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work")
 OUTD <- file.path(W, "p5_figures", "fig5_data")
-GENES <- c("SREBF1", "SCD", "HMGCR", "ACLY", "PPARG", "FASN",   # 评分 6 基因
-           "FABP4", "CD36", "ADIPOQ", "PLIN1", "LPL", "CEBPA",  # 脂肪身份 / 分化
-           "COL1A1", "MDM2", "CDK4", "PTPRC", "PECAM1", "ACTA2")# 谱系反证
+GENES <- c("SREBF1", "SCD", "HMGCR", "ACLY", "PPARG", "FASN",   # score 6-gene set
+           "FABP4", "CD36", "ADIPOQ", "PLIN1", "LPL", "CEBPA",  # Fat identity/differentiation
+           "COL1A1", "MDM2", "CDK4", "PTPRC", "PECAM1", "ACTA2")# pedigree disproof
 REP <- character(); A <- function(...) { l <- paste(...); cat(l, "\n"); REP <<- c(REP, l) }
 
-A("=== Step 9c · L2 层基因表达 ===")
+A("=== Step 9c · L2 layer gene expression ===")
 obj <- readRDS(file.path(W, "s39_seurat.s6.rds"))
 md  <- obj@meta.data
 stopifnot("L2" %in% colnames(md))
 grp <- as.character(md$L2)
-miss <- setdiff(GENES, rownames(obj)); A("缺失基因:", if (length(miss)) paste(miss, collapse=",") else "无")
+miss <- setdiff(GENES, rownames(obj)); A("Missing genes:", if (length(miss)) paste(miss, collapse=",") else "none")
 
 mat <- as(GetAssayData(obj, assay = "RNA", layer = "data")[GENES, , drop = FALSE], "dgCMatrix")
-A("矩阵:", nrow(mat), "×", ncol(mat))
+A("matrix:", nrow(mat), "×", ncol(mat))
 
 rows <- list()
 for (g in GENES) for (cl in sort(unique(grp))) {
@@ -33,29 +33,29 @@ for (g in GENES) for (cl in sort(unique(grp))) {
 df <- do.call(rbind, rows)
 write.csv(df, file.path(OUTD, "L2_genes.csv"), row.names = FALSE, fileEncoding = "utf-8")
 
-# ---- 判读表 1：各 L2 类在「6 评分基因」上的平均 z（跨类标准化）----------
+# ---- Interpretation Table 1: Average z (cross-category normalization) of each L2 category on "6-score genes" ----------
 pv <- tapply(df$mean_exp[df$gene %in% GENES[1:6]],
              list(df$L2[df$gene %in% GENES[1:6]], df$gene[df$gene %in% GENES[1:6]]),
              identity)
 pv <- pv[, GENES[1:6]]
 z  <- scale(pv)
 A("")
-A("--- 6 评分基因在 L2 各类的类内 z（跨类标准化）---")
+A("--- 6 Scored genes within each class of L2 z (cross-class normalization) ---")
 ord <- order(-rowMeans(z[, c("SCD", "FASN", "PPARG"), drop = FALSE]))
 print(round(z[ord, ], 2))
 
-# ---- 判读表 2：脂肪身份锚基因（pct_exp%）-------------------------------
+# ---- Interpretation Table 2: Fat identity anchor gene (pct_exp%) ----------------------------------
 pct <- tapply(df$pct_exp, list(df$L2, df$gene), identity)
 A("")
-A("--- 脂肪身份锚基因 pct_exp(%) ---")
+A("--- Fat identity anchor gene pct_exp(%) ---")
 print(round(pct[ord, c("FABP4", "CD36", "PPARG", "ADIPOQ", "PLIN1", "LPL", "SCD", "FASN")], 1))
 
-# ---- 判读表 3：谱系反证基因（pct_exp%）---------------------------------
+# ----Interpretation Table 3: Pedigree disproving genes (pct_exp%)---------------------------------
 A("")
-A("--- 谱系反证基因 pct_exp(%) ---")
+A("--- Pedigree disproven gene pct_exp(%) ---")
 print(round(pct[ord, c("PTPRC", "PECAM1", "ACTA2", "COL1A1", "MDM2", "CDK4")], 1))
 
-# ---- 关键对比：Adipo diff vs Normal adipocytes -------------------------
+# ----Key comparison: Adipo diff vs Normal adipocytes ------------------------------
 A("")
 A("--- ★ Adipo diff vs Normal adipocytes（mean_exp / pct_exp）---")
 sub <- df[df$L2 %in% c("Adipo diff", "Normal adipocytes"), ]

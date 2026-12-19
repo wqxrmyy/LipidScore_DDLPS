@@ -1,5 +1,5 @@
-# S22 · D18 后：用 A 评分（6 基因 z 分均值）重算 TCGA-SARC 的 Harrell C
-# 对照：同时输出 C 评分（02_feature_scores.csv）下的 Harrell C，确认 A 与 C 的差异
+# S22 · Post-D18: Recalculating TCGA-SARC’s Harrell C with A-score (average of 6-gene z-scores)
+# Control: Also output Harrell C under C score (02_feature_scores.csv) to confirm the difference between A and C
 suppressWarnings(suppressMessages({
   library(survival)
 }))
@@ -8,35 +8,35 @@ set.seed(20260917)
 
 sink(file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s22_harrell_A_out.txt"))
 
-# ---- 读 A 评分（TCGA_Score.csv）----
+# ---- Read A Score (TCGA_Score.csv) ----
 a <- read.csv("data/raw/TCGA_Score.csv", stringsAsFactors = FALSE)
 rownames(a) <- a$Sample
-cat("A 评分样本数:", nrow(a), "\n")
+cat("Number of A scoring samples:", nrow(a), "\n")
 
-# ---- 读 C 评分（02_feature_scores.csv）作对照 ----
+# ---- Read the C score (02_feature_scores.csv) for comparison ----
 cdf <- read.csv("data/results/02_feature_scores.csv", row.names = 1, check.names = FALSE)
-cat("C 评分样本数:", nrow(cdf), "\n")
+cat("Number of C-scored samples:", nrow(cdf), "\n")
 
-# ---- 读临床 ----
+# ---- Study clinical ----
 clin <- read.csv("data/results/03_clinical_outcomes.csv", stringsAsFactors = FALSE)
 rownames(clin) <- clin$Sample_ID
 tc <- clin[clin$Cohort == "TCGA", , drop = FALSE]
 tc <- tc[!is.na(tc$OS_time) & !is.na(tc$OS_status), , drop = FALSE]
-cat("TCGA 临床样本数:", nrow(tc), " 事件:", sum(tc$OS_status), "\n")
+cat("TCGA clinical sample number:", nrow(tc), "event:", sum(tc$OS_status), "\n")
 
-# ---- 对齐 A 评分 ----
+# ---- Alignment A score ----
 common_a <- intersect(rownames(tc), rownames(a))
-cat("A 与临床对齐样本数:", length(common_a), "\n")
+cat("A and the number of clinically aligned samples:", length(common_a), "\n")
 tc$score_A <- a[rownames(tc), "Score"]
-# 对齐 C 评分
+# Align C score
 tc$score_C <- cdf[rownames(tc), "Lipid_Metabolism_Score"]
 tc$t_yr <- tc$OS_time / 365
 
-# 去掉评分 NA 的样本
+# Remove samples with NA score
 tcA <- tc[!is.na(tc$score_A), , drop = FALSE]
 tcC <- tc[!is.na(tc$score_C), , drop = FALSE]
-cat("A 基准可用 n =", nrow(tcA), " 事件 =", sum(tcA$OS_status), "\n")
-cat("C 基准可用 n =", nrow(tcC), " 事件 =", sum(tcC$OS_status), "\n")
+cat("A benchmark is available n =", nrow(tcA), "event =", sum(tcA$OS_status), "\n")
+cat("C benchmark available n =", nrow(tcC), "event =", sum(tcC$OS_status), "\n")
 
 harrell <- function(t, e, s, label) {
   fit <- survConcordance(Surv(t, e) ~ s)
@@ -50,25 +50,25 @@ harrell <- function(t, e, s, label) {
   invisible(c(cval = cval, se = se))
 }
 
-cat("\n==================== Harrell C（D18 后，A 基准）====================\n")
-rA <- harrell(tcA$t_yr, tcA$OS_status, tcA$score_A, "TCGA-SARC OS (A 评分)")
-cat("\n==================== 对照：C 评分 ====================\n")
-rC <- harrell(tcC$t_yr, tcC$OS_status, tcC$score_C, "TCGA-SARC OS (C 评分)")
+cat("\n==================== Harrell C (after D18, A benchmark) ====================\n")
+rA <- harrell(tcA$t_yr, tcA$OS_status, tcA$score_A, "TCGA-SARC OS (A score)")
+cat("\n==================== Control: score C ====================\n")
+rC <- harrell(tcC$t_yr, tcC$OS_status, tcC$score_C, "TCGA-SARC OS (C score)")
 
-# 风险方向确认（reverse 约定见统计铁律 1）
-cat("\n==================== 方向确认 ====================\n")
-# 高分 vs 低分：C-index > 0.5 表示高分风险更高（若 score 越大 OS 越短）
+# Confirmation of risk direction (for reverse agreement, see statistical rule 1)
+cat("\n==================== Direction check ====================\n")
+# High score vs low score: C-index > 0.5 means that the risk of high score is higher (if the score is larger, the OS will be shorter)
 m <- median(tcA$score_A)
 hi <- tcA$score_A > m
 km_hi <- survfit(Surv(t_yr, OS_status) ~ 1, data = tcA[hi, ])
 km_lo <- survfit(Surv(t_yr, OS_status) ~ 1, data = tcA[!hi, ])
-cat("A 评分中位数分组的 KM（高分 vs 低分），中位 OS：",
+cat("KM by median A score (high score vs low score), median OS:",
     ifelse(is.null(summary(km_hi)$table["median"]), "NA", round(summary(km_hi)$table["median"], 2)),
     " vs ",
     ifelse(is.null(summary(km_lo)$table["median"]), "NA", round(summary(km_lo)$table["median"], 2)),
-    " 年\n")
+    " years\n")
 
-# 落盘
+# write output
 out <- data.frame(
   score_basis = c("A", "C"),
   n = c(nrow(tcA), nrow(tcC)),
@@ -78,6 +78,6 @@ out <- data.frame(
 )
 write.csv(out, file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s22_harrell_A.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
-cat("\n已写出 s22_harrell_A.csv\n")
+cat("\nwritten s22_harrell_A.csv\n")
 sink()
 cat("DONE\n")

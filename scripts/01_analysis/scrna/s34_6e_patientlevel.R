@@ -1,6 +1,6 @@
-## S34 6E 患者级重算：把「细胞当独立样本」的伪重复改为患者级
-## 输入：s34_6e_slingshot.rds（V1/V2 的 pt + cd）＋ cell_meta_tumor.csv（patient 映射）
-## 输出：s34_6e_patientlevel.txt + fig6_data/slingshot_patientlevel.csv
+## S34 6E Patient-level recalculation: Change the pseudo-replication of "cells as independent samples" to patient-level
+## Input: s34_6e_slingshot.rds (pt + cd of V1/V2) + cell_meta_tumor.csv (patient mapping)
+## Output: s34_6e_patientlevel.txt + fig6_data/slingshot_patientlevel.csv
 suppressPackageStartupMessages({ library(Matrix); library(Seurat) })
 options(stringsAsFactors = FALSE)
 

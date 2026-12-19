@@ -1,23 +1,23 @@
 # =============================================================================
-#  DDLPS 重构 · 单细胞 #39  Step 7：Kitagawa 分解（★ 判决层）
+# DDLPS Reconstruction · Single Cell #39 Step 7: Kitagawa Decomposition (★ Decision Layer)
 #  ---------------------------------------------------------------------------
-#  依据：plan_scrna_composition_vs_state.md §2 Q2 + §1.10⑦（规则已冻结）
-#    对称分解  ΔS_p = Σ_c [ Δf_{p,c}·m̄_{p,c} + f̄_{p,c}·Δm_{p,c} ]
-#                      └──── 组成项 C_p ────┘   └──── 状态项 T_p ────┘
-#    Δf = f_DD,c − f_WD,c ;  Δm = m_DD,c − m_WD,c ;  m̄/f̄ = 两成分均值
+# Basis: plan_scRNA_composition_vs_state.md §2 Q2 + §1.10⑦ (rules archived)
+# Symmetric decomposition ΔS_p = Σ_c [ Δf_{p,c}·m̄_{p,c} + f̄_{p,c}·Δm_{p,c} ]
+# └──── Component item C_p ────┘ └──── Status item T_p ────┘
+# Δf = f_DD,c − f_WD,c ; Δm = m_DD,c − m_WD,c ; m̄/f̄ = mean of two components
 #
-#  ★ 预设判决线（分析前登记，禁止事后调整）
-#    |C| / (|C|+|T|) ≥ 0.8  → H_comp 主导（支柱1 = 组织学组成的读数）
-#                     ≤ 0.5  → H_state 主导（升级：克隆内脂质身份可塑性）
-#                     0.5–0.8 → 混合（定量报告比例）
+# ★ Default judgment line (registered before analysis, no subsequent adjustment)
+# |C| / (|C|+|T|) ≥ 0.8 → H_comp dominant (pillar 1 = readout of histological composition)
+# ≤ 0.5 → H_state dominant (upgrade: intra-clonal lipid identity plasticity)
+# 0.5–0.8 → Mixed (quantitative reporting ratio)
 #
-#  冻结的粒度与缺失规则（§1.10⑦）：
-#    主粒度 = L2(23)；敏感性粒度 = L1 / L3
-#    m 缺失填充：主分析 = pooled 均值（14 配对样本、按细胞数加权）并报填充规模
-#                敏感性A = counterpart（Δm=0，保守偏 H_comp）
-#                敏感性B = complete（整类剔除 + f 重归一化）
-#  输入：_work/s6/cell_scores.csv.gz, _work/s6/pseudobulk_sample_x_{L2,L3}.csv
-#  输出：s39_s7_report.txt / s7/*.csv
+# Archived granularity and missing rules (§1.10⑦):
+# Main granularity = L2(23); sensitivity analysis granularity = L1 / L3
+# m missing filling: primary analysis = pooled mean (14 paired samples, weighted by cell number) and report the filling scale
+# sensitivity analysisA = counterpart (Δm=0, conservative bias H_comp)
+# sensitivity analysisB = complete (whole class elimination + f renormalization)
+# Input: _work/s6/cell_scores.csv.gz, _work/s6/pseudobulk_sample_x_{L2,L3}.csv
+# Output: s39_s7_report.txt/s7/*.csv
 # =============================================================================
 import os
 import json
@@ -41,15 +41,15 @@ def A(s=""):
 
 
 A("=" * 79)
-A("Step 7  Kitagawa 分解（判决层）")
+A("Step 7 Kitagawa decomposition (judgment layer)")
 A("=" * 79)
 A("")
 
-# ------------------------------------------------------------------ 载入
+# ------------------------------------------------------------------ Loading
 cells = pd.read_csv(os.path.join(W, "s6", "cell_scores.csv.gz"))
-A("-- [0] 载入 --")
-A(f"细胞级表: {len(cells):,} 细胞 × {cells.shape[1]} 列")
-A(f"tissue 取值: {sorted(cells['tissue'].unique())}")
+A("-- [0] Load --")
+A(f"Cell-level table: {len(cells):,} cells × {cells.shape[1]} columns")
+A(f"tissue value: {sorted(cells['tissue'].unique())}")
 A("")
 
 
@@ -76,11 +76,11 @@ TABLES = {
     "L3": read_l3(),
 }
 for k, v in TABLES.items():
-    A(f"  粒度 {k}: {v['cls'].nunique()} 类 / {len(v)} 行")
+    A(f"  granularity {k}: {v['cls'].nunique()} classes / {len(v)} rows")
 
-# ------------------------------------------------------- 配对完整性与样本集
+# ---------------------------------------------------------- Paired completeness and sample set
 A("")
-A("-- [1] 配对完整性断言（★ 分组标签实测，沿用 Step 6c 教训）--")
+A("-- [1] Pairing integrity assertion (★ Group label actual measurement, following the lessons from Step 6c) --")
 ok = 0
 for p in PAIR:
     s = TABLES["L2"]
@@ -88,15 +88,15 @@ for p in PAIR:
     hd = ((s.patient == p) & (s.tissue == DDT)).any()
     ok += (hw and hd)
     A(f"  {p:>4}  WD={'ok' if hw else 'MISS'}  DD={'ok' if hd else 'MISS'}")
-A(f"完整配对: {ok} / {len(PAIR)}")
-assert ok == len(PAIR), "配对不完整"
+A(f"complete pairs: {ok} / {len(PAIR)}")
+assert ok == len(PAIR), "Incomplete pairing"
 A("")
 
-# ------------------------------------------------------------ 分解核心函数
+# --------------------------------------------------------------- Decomposing core functions
 def decompose(g, fill="pooled"):
-    """g: long 表(sample,patient,tissue,cls,n,m). 返回 (per-patient list, class detail)"""
+    """g: long table(sample,patient,tissue,cls,n,m). Return (per-patient list, class detail)"""
     res, detail = [], []
-    # pooled 类均值（跨 14 个配对样本、按细胞数加权）
+    # pooled class mean (across 14 paired samples, weighted by cell number)
     gp = g[g.patient.isin(PAIR) & g.tissue.isin([WDT, DDT]) & (g.n > 0)]
     pooled = ((gp.assign(w=gp.n * gp.m)
                .groupby("cls")[["w", "n"]].sum()
@@ -154,18 +154,18 @@ def decompose(g, fill="pooled"):
 
 def verdict(ratio):
     if ratio >= 0.8:
-        return "H_comp 主导（支柱1 = 组织学组成的读数）"
+        return "H_comp dominant (pillar 1 = readout of histological composition)"
     if ratio <= 0.5:
-        return "H_state 主导（升级：克隆内脂质身份可塑性）"
-    return "混合（定量报告比例）"
+        return "H_state dominant (upgrade: intra-clonal lipid identity plasticity)"
+    return "Mix (quantitative reporting ratio)"
 
 
-# --------------------------------------------------------------- 主分析 L2
+# --------------------------------------------------------------- primary analysis L2
 A("=" * 79)
-A("-- [2] 主分析：L2（23 类）粒度 + pooled 填充 --")
+A("-- [2] primary analysis: L2 (23 classes) granularity + pooled padding --")
 A("=" * 79)
 res, det, filled = decompose(TABLES["L2"], "pooled")
-A(f"填充单元数（m 缺失）: {filled}")
+A(f"Number of filled units (m missing): {filled}")
 A("")
 A(f"{'pat':>5} {'C_p':>11} {'T_p':>11} {'ΔS_p':>11} {'C+T':>11} {'|C+T-ΔS|':>10}")
 for r in res:
@@ -175,40 +175,40 @@ C_tot = sum(r["C"] for r in res)
 T_tot = sum(r["T"] for r in res)
 dS_tot = sum(r["dS"] for r in res)
 A("")
-A(f"合计:  C = {C_tot:+.5f}   T = {T_tot:+.5f}   ΔS = {dS_tot:+.5f}")
-A(f"恒等式校验: |C+T-ΔS| = {abs(C_tot + T_tot - dS_tot):.2e}  （应为 ~0）")
+A(f"Total: C = {C_tot:+.5f} T = {T_tot:+.5f} ΔS = {dS_tot:+.5f}")
+A(f"Identity check: |C+T-ΔS| = {abs(C_tot + T_tot - dS_tot):.2e} (should be ~0)")
 A("")
 
 ratio = abs(C_tot) / (abs(C_tot) + abs(T_tot))
 signed = C_tot / (C_tot + T_tot)
 per_pat = [abs(r["C"]) / (abs(r["C"]) + abs(r["T"])) for r in res]
-A("-- ★ 判决 --")
-A(f"主判据  |C|/(|C|+|T|) = {ratio:.4f}   （方案书 §2 Q2 预设口径）")
-A(f"带符号贡献占比  C/(C+T) = {signed:.4f}")
-A(f"逐患者比值  中位数 {np.median(per_pat):.4f}  范围 [{min(per_pat):.4f}, {max(per_pat):.4f}]")
-A(f"             全部 7 例: " + "  ".join(f"{v:.3f}" for v in per_pat))
+A("-- ★ Verdict --")
+A(f"primary criterion  |C|/(|C|+|T|) = {ratio:.4f}   (pre-set rule of protocol §2 Q2)")
+A(f"signed contribution share  C/(C+T) = {signed:.4f}")
+A(f"Patient-by-patient ratio Median {np.median(per_pat):.4f} Range [{min(per_pat):.4f}, {max(per_pat):.4f}]")
+A(f"All 7 examples:" + "  ".join(f"{v:.3f}" for v in per_pat))
 A(f"")
-A(f"判决线 ≥0.8 = H_comp ｜ ≤0.5 = H_state ｜ 0.5–0.8 = 混合")
-A(f"→ ★ 判决结果：{verdict(ratio)}")
+A(f"Decision line ≥0.8 = H_comp | ≤0.5 = H_state | 0.5–0.8 = Mixed")
+A(f"→ ★ Verdict: {verdict(ratio)}")
 A("")
 
-A("-- 配对检验（Wilcoxon signed-rank, n = 7）--")
+A("-- Paired test (Wilcoxon signed-rank, n = 7) --")
 try:
     s1, p1 = stats.wilcoxon([r["C"] for r in res], [r["T"] for r in res])
     A(f"  C_p vs T_p : W = {s1:.1f},  p = {p1:.4f}")
 except Exception as e:
-    A(f"  C_p vs T_p : 无法计算（{e}）")
+    A(f"C_p vs T_p : cannot be calculated ({e})")
 try:
     s2, p2 = stats.wilcoxon([r["dS"] for r in res])
-    A(f"  ΔS_p vs 0  : W = {s2:.1f},  p = {p2:.4f}   （总方向是否显著）")
+    A(f"ΔS_p vs 0: W = {s2:.1f}, p = {p2:.4f} (whether the overall direction is significant)")
 except Exception as e:
-    A(f"  ΔS_p vs 0  : 无法计算（{e}）")
+    A(f"ΔS_p vs 0: cannot be calculated ({e})")
 n_neg = sum(1 for r in res if r["dS"] < 0)
-A(f"  ΔS < 0 的配对: {n_neg} / {len(res)}   （bulk 侧为 6/8 负）")
+A(f"  pairs with ΔS < 0: {n_neg} / {len(res)}   (6/8 negative on the bulk side)")
 A("")
 
-# --------------------------------------------------------- 类级贡献明细
-A("-- L2 类级贡献（7 例合计，按 |组成项| 降序前 12）--")
+# ----------------------------------------------------- Class-level contribution details
+A("-- L2 class-level contribution (total of 7 cases, top 12 in descending order by |Components|) --")
 agg = (det.groupby("cls", as_index=False)
        .agg(contrib_C=("contrib_C", "sum"), contrib_T=("contrib_T", "sum"),
             f_WD=("f_WD", "mean"), f_DD=("f_DD", "mean"),
@@ -217,18 +217,18 @@ agg["df"] = agg["f_DD"] - agg["f_WD"]
 agg["dm"] = agg["m_DD"] - agg["m_WD"]
 agg["total"] = agg["contrib_C"] + agg["contrib_T"]
 agg = agg.sort_values("contrib_C", key=lambda s: s.abs(), ascending=False)
-A(f"{'L2 类':<24} {'f_WD':>7} {'f_DD':>7} {'Δf(pp)':>8} {'Δm':>8} "
-  f"{'组成项':>10} {'状态项':>10}")
+A(f"{'L2 class':<24} {'f_WD':>7} {'f_DD':>7} {'Δf(pp)':>8} {'Δm':>8}"
+  f"{'component item':>10} {'status item':>10}")
 for _, r in agg.head(12).iterrows():
     A(f"{r['cls']:<24} {r['f_WD']:>7.4f} {r['f_DD']:>7.4f} {r['df']*100:>8.2f} "
       f"{r['dm']:>8.4f} {r['contrib_C']:>10.5f} {r['contrib_T']:>10.5f}")
 A("")
 
-# ------------------------------------------------------------- 敏感性分析
+# ---------------------------------------------------------- Sensitivity analysis analysis
 A("=" * 79)
-A("-- [3] 敏感性分析（填充规则 × 粒度，均已预先登记）--")
+A("-- [3] sensitivity analysis (filling rule × granularity, all pre-registered) --")
 A("=" * 79)
-A(f"{'粒度':<6} {'填充':<12} {'C':>11} {'T':>11} {'ratio':>8} {'判决':<10}")
+A(f"{'granularity':<6} {'padding':<12} {'C':>11} {'T':>11} {'ratio':>8} {'verdict':<10}")
 sens_rows = []
 for gr in ["L2", "L1", "L3"]:
     for fl in ["pooled", "counterpart", "complete"]:
@@ -237,21 +237,21 @@ for gr in ["L2", "L1", "L3"]:
             c = sum(x["C"] for x in r2)
             t = sum(x["T"] for x in r2)
             rt = abs(c) / (abs(c) + abs(t))
-            vd = ("H_comp" if rt >= 0.8 else "H_state" if rt <= 0.5 else "混合")
-            mark = " ←主" if (gr == "L2" and fl == "pooled") else ""
+            vd = ("H_comp" if rt >= 0.8 else "H_state" if rt <= 0.5 else "mix")
+            mark = "←main" if (gr == "L2" and fl == "pooled") else ""
             A(f"{gr:<6} {fl:<12} {c:>11.5f} {t:>11.5f} {rt:>8.4f} {vd:<10}{mark}")
             sens_rows.append({"granularity": gr, "fill": fl, "C": c, "T": t,
                               "ratio": rt, "verdict": vd, "n_filled": fc})
         except Exception as e:
-            A(f"{gr:<6} {fl:<12}  失败: {e}")
+            A(f"{gr:<6} {fl:<12} failed: {e}")
 A("")
 
-# ------------------------------------------------------ nl 参照（LIM-008）
+# --------------------------------------------------------------- nl Reference (LIM-008)
 A("=" * 79)
-A("-- [4] 纯脂肪参照（LIM-P3-008：Adipo diff 是否只是脂肪谱系读数）--")
+A("-- [4] Pure fat reference (LIM-P3-008: Is Adipo diff just a fat spectrum readout) --")
 A("=" * 79)
 ref = cells[cells["tissue"].isin(["nl", "lipoma"])]
-A(f"{'样本':<16} {'类':<20} {'占比%':>8} {'评分均值':>10} {'n':>7}")
+A(f"{'sample':<16} {'category':<20} {'%':>8} {'mean score':>10} {'n':>7}")
 for s in sorted(ref["sample"].unique()):
     sub = ref[ref["sample"] == s]
     tot = len(sub)
@@ -264,8 +264,8 @@ for s in sorted(ref["sample"].unique()):
 
 pair_cells = cells[cells.patient.isin(PAIR) & cells.tissue.isin([WDT, DDT])]
 A("")
-A(f"{'配对成分':<20} {'类':<20} {'占比%':>8} {'评分均值':>10}")
-for tt, lab in [(WDT, "对配 WD"), (DDT, "对配 DD")]:
+A(f"{'Paired component':<20} {'Category':<20} {'Percentage':>8} {'Mean score':>10}")
+for tt, lab in [(WDT, "Paired WD"), (DDT, "Paired DD")]:
     sub = pair_cells[pair_cells.tissue == tt]
     tot = len(sub)
     for cls in ["Adipo diff", "Normal adipocytes"]:
@@ -273,7 +273,7 @@ for tt, lab in [(WDT, "对配 WD"), (DDT, "对配 DD")]:
         A(f"{lab:<20} {cls:<20} {len(k)/tot*100:>8.2f} {k['score_ams'].mean():>10.4f}")
 A("")
 
-# ------------------------------------------------------------------ 落盘
+# --------------------------------------------------------------- write output
 pd.DataFrame(res).to_csv(os.path.join(OUT, "kitagawa_patient_L2.csv"),
                          index=False, encoding="utf-8-sig")
 agg.to_csv(os.path.join(OUT, "kitagawa_class_L2.csv"),
@@ -297,7 +297,7 @@ with open(os.path.join(W, "s39_s7_summary.json"), "w", encoding="utf-8") as f:
     json.dump(summary, f, ensure_ascii=False, indent=2)
 
 A("=" * 79)
-A("-- [5] 落盘 --")
+A("-- [5] write output --")
 A("=" * 79)
 A("s7/kitagawa_{patient,class,detail}_L2.csv ｜ s7/kitagawa_sensitivity.csv")
 A("s39_s7_summary.json")

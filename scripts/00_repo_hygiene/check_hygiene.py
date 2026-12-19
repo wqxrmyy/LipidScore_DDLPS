@@ -80,12 +80,12 @@ def main():
         root = os.path.abspath(os.path.join(here, '..', '..'))
 
     print('=' * 78)
-    print('仓库卫生检查 / repository hygiene check')
+    print('Repository hygiene check')
     print('  root: %s' % root)
     print('=' * 78)
 
     tracked = [ln for ln in git(root, 'ls-files').splitlines() if ln.strip()]
-    print('\n被跟踪文件数 / tracked files: %d' % len(tracked))
+    print('\nTracked files: %d' % len(tracked))
 
     problems = []
 
@@ -93,7 +93,7 @@ def main():
     bad_ext = [f for f in tracked
                if os.path.splitext(f.lower())[1] in FORBIDDEN_EXT]
     for f in bad_ext:
-        problems.append(('禁用扩展名 / forbidden extension', f))
+        problems.append(('forbidden extension', f))
 
     # 2) forbidden directories (as a path prefix anywhere in the tree)
     bad_dir = []
@@ -104,14 +104,14 @@ def main():
                 bad_dir.append((f, d))
                 break
     for f, d in bad_dir:
-        problems.append(('禁用目录 / forbidden directory (%s)' % d.rstrip('/'), f))
+        problems.append(('forbidden directory (%s)' % d.rstrip('/'), f))
 
     # 3) forbidden patterns anywhere
     for f in tracked:
         posix = f.replace('\\', '/')
         for pat in FORBIDDEN_ANYWHERE:
             if re.search(pat, posix):
-                problems.append(('禁用模式 / forbidden pattern', f))
+                problems.append(('forbidden pattern', f))
                 break
 
     # 4) oversized tracked files
@@ -123,12 +123,12 @@ def main():
             if mb > a.size_limit_mb:
                 big.append((f, mb))
     for f, mb in big:
-        problems.append(('超出大小上限 / oversized (%.1f MB)' % mb, f))
+        problems.append(('oversized (%.1f MB)' % mb, f))
 
     # --- report --------------------------------------------------------------
     print('\n' + '-' * 78)
     if problems:
-        print('❌ 发现 %d 项违规 / %d violation(s):' % (len(problems), len(problems)))
+        print('VIOLATIONS: %d found (%d checks):' % (len(problems), len(problems)))
         seen = set()
         for why, f in problems:
             key = (why, f)
@@ -137,12 +137,12 @@ def main():
             seen.add(key)
             print('   [%s]  %s' % (why, f))
     else:
-        print('✅ 未被跟踪任何稿件正文 / 图片 / 内部快照 / 第三方数据')
+
         print('✅ no manuscript text, figures, internal snapshots or data tracked')
 
     # --- positive evidence: what IS tracked ---------------------------------
     print('\n' + '-' * 78)
-    print('已跟踪内容概览 / what IS tracked:')
+    print('What IS tracked:')
     tops = {}
     for f in tracked:
         top = f.split('/')[0] if '/' in f else '(root)'
@@ -152,7 +152,7 @@ def main():
     total_mb = sum(os.path.getsize(os.path.join(root, f.replace('/', os.sep)))
                    for f in tracked
                    if os.path.isfile(os.path.join(root, f.replace('/', os.sep)))) / 1024.0 / 1024.0
-    print('   总计 / total: %d files, %.2f MB' % (len(tracked), total_mb))
+    print('   total: %d files, %.2f MB' % (len(tracked), total_mb))
 
     # --- commit count --------------------------------------------------------
     # Count the branch that will be published (HEAD), NOT every ref in the object
@@ -164,7 +164,7 @@ def main():
     # inflate the figure silently.
     try:
         n = git(root, 'rev-list', 'HEAD', '--count').strip()
-        line = '   提交数 / commits: %s' % n
+        line = '   commits: %s' % n
         try:
             all_n = git(root, 'rev-list', '--all', '--count').strip()
             if all_n != n:

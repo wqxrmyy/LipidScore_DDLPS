@@ -14,26 +14,26 @@
 #           re-implementation; scripts/09_qc/assert_manuscript_numbers.py asserts that
 #           the two agree digit-for-digit.
 # ==========================================================================
-"""GSE221492（bulk LPS atlas, 53 样本/41 患者）独立队列验证 —— **规范实现**。
+"""GSE221492 (bulk LPS atlas, 53 samples / 41 patients) independent-cohort validation -- **reference implementation**.
 
-本脚本是 scripts/07_bulk_validation/ 下**两套并存实现**之一：
-  · 本文件（Python）  <- 本文正文所报数字的**原始来源**（前身 d11_gse221492.py）
-  · 01_lipid_score_bulk.R（R） <- 独立重实现，用于交叉校验
-两者必须给出逐位一致的结果，由 scripts/09_qc/assert_manuscript_numbers.py 断言。
+This script is **one of two parallel implementations** in scripts/07_bulk_validation/:
+  - this file (Python)          <- **original source** of every number reported in the manuscript (formerly d11_gse221492.py)
+  - 01_lipid_score_bulk.R (R)   <- independent re-implementation, used for cross-checking
+Both must give digit-identical results; scripts/09_qc/assert_manuscript_numbers.py asserts this.
 
-⚠️ 两处易错口径（R 侧曾在此出错，Python 侧从一开始就是对的）：
-  1) **library size 必须取自完整矩阵**（合并重复 hgnc_symbol 之前）。
-     合并会丢弃 12,873 行（28.3%）的计数，使分母偏小 0.47%。
-  2) **DDLPS_sWD 不得并入 DDLPS_WD**。严格配对必须是「同患者同时具备真正的
-     DDLPS_WD 与 DDLPS_DD 样本」-> n=8；把 sWD 当 WD 会得到本文从未报告的 n=10。
+Two easily-missed conventions (the R side got them wrong; the Python side had them right from the start):
+  1) **library size must come from the full matrix** (before collapsing duplicate hgnc_symbol rows).
+     Collapsing drops the counts of 12,873 rows (28.3%), making the denominator 0.47% too small.
+  2) **DDLPS_sWD must not be merged into DDLPS_WD**. A strict pair is one patient with both a true
+     DDLPS_WD and a DDLPS_DD sample -> n=8; counting sWD as WD gives an n=10 result never reported.
 
-覆盖内容
+Coverage
 --------
-① 评分公式（6 基因 z 分均值，逐队列计算）
-② B-P5 自检：评分对 WD/DD 的判别 AUC（配对 + 非配对）
-③ A′ 复现：评分 vs 12q 扩增子成员（MDM2/FRS2/CDK4/HMGA2）表达剂量
-④ 评分与 CD36 / 免疫标志 CD8A 的关联
-⑤ 分量基因各自的 DD-vs-WD 效应（评分是否内部一致）
+(1) score formula (mean z of the 6 genes, computed within each cohort)
+(2) internal check: discrimination AUC of the score for WD vs DD (paired + unpaired)
+(3) reproduction of the 12q amplicon members (MDM2/FRS2/CDK4/HMGA2) vs score dosage
+(4) association of the score with CD36 and with the immune marker CD8A
+(5) DD-vs-WD effect of each component gene (internal consistency of the score)
 """
 import os, gzip, csv, json, math
 import numpy as np
@@ -42,7 +42,7 @@ from scipy import stats
 ROOT = os.environ.get('LPS_ROOT')
 if not ROOT:
     ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-print('项目根:', ROOT)
+print('project root:', ROOT)
 OUT_OBJ = os.path.join(ROOT, 'results', 'objects')
 OUT_TAB = os.path.join(ROOT, 'results', 'tables')
 os.makedirs(OUT_OBJ, exist_ok=True)
@@ -54,7 +54,7 @@ EXTRA = ['MDM2', 'FRS2', 'CDK4', 'HMGA2', 'CD36', 'CD8A']
 WANT = GENES + EXTRA
 rep = {}
 
-# ---------- 读矩阵 ----------
+# ---------- read matrix ----------
 samples, mat = None, {}
 with gzip.open(GZ, 'rt', encoding='utf-8', errors='ignore') as f:
     hdr = f.readline().rstrip('\n').split('\t')
@@ -70,7 +70,7 @@ rep['n_samples'] = len(samples)
 rep['genes_found'] = sorted(mat.keys())
 rep['genes_missing'] = [g for g in WANT if g not in mat]
 
-# ---------- 标签解析 ----------
+# ---------- label parsing ----------
 def parse(s):
     b = s.split('_')
     pid = b[0].lstrip('Pp')
@@ -81,7 +81,7 @@ meta = [{'sample': s, 'patient': parse(s)[0], 'label': parse(s)[1]} for s in sam
 rep['label_counts'] = {k: sum(1 for m in meta if m['label'] == k) for k in sorted(set(m['label'] for m in meta))}
 
 # ---------- log2CPM ----------
-# library size 必须取自**完整矩阵**（合并重复基因符号之前）—— 见文件头说明 1)
+# library size must come from the **full matrix** (before collapsing duplicate gene symbols) -- see note 1 in the header
 colsum = np.zeros(len(samples))
 with gzip.open(GZ, 'rt', encoding='utf-8', errors='ignore') as f:
     f.readline()
@@ -108,7 +108,7 @@ def score_from(genes, mask):
 
 
 def auc(x1, x0):
-    """AUC + Mann-Whitney U + 精确/正态 p"""
+    """AUC + Mann-Whitney U + exact/normal p"""
     x1 = np.asarray(x1, float); x0 = np.asarray(x0, float)
     x1 = x1[~np.isnan(x1)]; x0 = x0[~np.isnan(x0)]
     n1, n0 = len(x1), len(x0)
@@ -136,27 +136,27 @@ def comp(x1, x0):
 idx = {m['sample']: i for i, m in enumerate(meta)}
 lab = np.array([m['label'] for m in meta])
 
-# ================= ② B-P5 自检 =================
+# ================= (2) internal check =================
 b5 = {}
-# 情形 1：z 在全部 53 样本内计算
+# Case 1: z computed over all 53 samples
 sc_all = score_from(GENES, np.ones(len(samples), bool))
 rep['score_all53'] = {m['sample']: round(float(sc_all[i]), 4) for i, m in enumerate(meta)}
 
-# 严格 DDLPS 成分对比：DDLPS_DD vs DDLPS_WD（z 在全部样本内）
+# Strict DDLPS component contrast: DDLPS_DD vs DDLPS_WD (z over all samples)
 mA = np.isin(lab, ['DDLPS_DD']); mB = np.isin(lab, ['DDLPS_WD'])
 b5['DD_vs_WD_DDLPS_specimens'] = {'auc': auc(sc_all[mA], sc_all[mB]), 'compare': comp(sc_all[mA], sc_all[mB])}
 
-# 广义：DD vs 所有 WD 型（DDLPS_WD + DDLPS_sWD + WDLPS）
+# Broad: DD vs all WD-type samples (DDLPS_WD + DDLPS_sWD + WDLPS)
 mW = np.isin(lab, ['DDLPS_WD', 'DDLPS_sWD', 'WDLPS'])
 b5['DD_vs_anyWD'] = {'auc': auc(sc_all[mA], sc_all[mW]), 'compare': comp(sc_all[mA], sc_all[mW])}
 
-# 对照：DD vs 脂肪瘤/正常脂肪
+# Control: DD vs lipoma / normal fat
 for ctrl in ['lipoma', 'peritumoral_fat', 'Hibernoma']:
     mc = np.isin(lab, [ctrl])
     if mc.sum() >= 2:
         b5[f'DD_vs_{ctrl}'] = {'auc': auc(sc_all[mA], sc_all[mc]), 'compare': comp(sc_all[mA], sc_all[mc])}
 
-# 情形 2：z 只在 DDLPS 标本内计算（更贴近 TCGA 口径：TCGA 也是 DDLPS-only 队列）
+# Case 2: z computed within DDLPS specimens only (closer to the TCGA convention: TCGA is also DDLPS-only)
 mD = np.isin(lab, ['DDLPS_DD', 'DDLPS_WD', 'DDLPS_sWD'])
 sc_ddlps = np.full(len(samples), np.nan)
 sc_ddlps[mD] = score_from(GENES, mD)
@@ -167,7 +167,7 @@ b5['z_within_DDLPS_only'] = {
                   if np.isin(lab, ['DDLPS_sWD']).sum() >= 2 else None),
 }
 
-# 配对分析（8 对严格 WD/DD 同患者）
+# paired analysis (8 strict WD/DD pairs from the same patient)
 pairs = {}
 for m in meta:
     pairs.setdefault(m['patient'], {})[m['label']] = m['sample']
@@ -197,7 +197,7 @@ if len(pa) >= 3:
                                      'wilcoxon_p': round(float(wp2), 6)}
 rep['B5_selfcheck'] = b5
 
-# ================= ③ A′ 复现（12q 剂量）=================
+# ================= (3) reproduction (12q dosage) =================
 def cor(a, b, method='spearman'):
     m = ~(np.isnan(a) | np.isnan(b))
     a, b = a[m], b[m]
@@ -210,14 +210,14 @@ def cor(a, b, method='spearman'):
 
 
 repr_ = {}
-# 全 53 样本内
+# across all 53 samples
 for g in EXTRA:
     repr_[g] = {'all53': {'spearman': cor(sc_all, l2cpm[g]), 'pearson': cor(sc_all, l2cpm[g], 'pearson')},
                 'DDLPS_only': {'spearman': cor(sc_ddlps, l2cpm[g]),
                                'pearson': cor(sc_ddlps, l2cpm[g], 'pearson')}}
 rep['Aprime_replication'] = repr_
 
-# ================= ⑤ 分量基因各自的 DD-vs-WD 效应 =================
+# ================= (5) DD-vs-WD effect of each component gene =================
 comp_genes = {}
 for g in GENES + ['CD36', 'CD8A']:
     if g not in l2cpm: continue
@@ -231,7 +231,7 @@ for g in GENES + ['CD36', 'CD8A']:
                      'auc_DD_vs_WD': auc(dd, wd)['auc']}
 rep['component_gene_DD_vs_WD'] = comp_genes
 
-# 评分分量内部一致性（在 DDLPS 标本内）
+# internal consistency of the score components (within DDLPS specimens)
 cons = {}
 for i in range(len(GENES)):
     for j in range(i + 1, len(GENES)):
@@ -244,7 +244,7 @@ rep['component_internal_corr_DDLPS'] = cons
 json.dump(rep, open(os.path.join(OUT_OBJ, 'd11_gse221492.json'), 'w', encoding='utf-8'),
           ensure_ascii=False, indent=2)
 
-# ---- 派生 CSV：供交叉校验脚本与人工核对 ----
+# ---- derived CSV: for the cross-check script and manual review ----
 import csv as _csv
 _pa = b5['paired_detail']
 with open(os.path.join(OUT_TAB, 'bulk_lipid_score_py_paired_delta.csv'), 'w',
@@ -262,7 +262,7 @@ with open(os.path.join(OUT_TAB, 'bulk_lipid_score_py_summary.csv'), 'w',
     _w.writerow(['Main (strict pairs)', _pt['n_pairs'], _pt['wilcoxon_W'],
                  _pt['wilcoxon_p'], _pt['mean_delta'], _pt['median_delta'], _pt['n_neg']])
 
-# ---- 本文报告值断言：任何一位改变都必须失败，不得静默通过 ----
+# ---- assertions on the reported values: any digit change must fail; it must not pass silently ----
 _c = b5['DD_vs_WD_DDLPS_specimens']['compare']
 _a = b5['DD_vs_WD_DDLPS_specimens']['auc']
 assert b5['n_strict_pairs'] == 8, b5['n_strict_pairs']
@@ -272,7 +272,7 @@ assert round(_pt['mean_delta'], 3) == -0.587, _pt['mean_delta']
 assert round(_c['mean1'], 3) == -0.305 and round(_c['mean0'], 3) == 0.164, _c
 assert round(_c['delta'], 3) == -0.469 and round(_c['p'], 3) == 0.025, _c
 assert round(_a['auc'], 3) == 0.249 and round(_a['p'], 3) == 0.013, _a
-print('\n✓ 本文报告值断言通过（n=8 / 6-of-8 / P=0.078125 / mean Δ=-0.587 / '
-      '非配对 -0.305,+0.164,Δ=-0.469,P=0.025 / AUC=0.249,P=0.013）')
+print('\n✓ reported-value assertions passed (n=8 / 6-of-8 / P=0.078125 / mean Delta=-0.587 / '
+      'unpaired -0.305,+0.164,Delta=-0.469,P=0.025 / AUC=0.249,P=0.013)')
 print(json.dumps({k: v for k, v in rep.items()
                   if k not in ('score_all53', 'paired_detail')}, ensure_ascii=False, indent=2))

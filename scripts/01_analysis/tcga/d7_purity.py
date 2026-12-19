@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""D7/D9 支撑分析：控制肿瘤纯度后的偏相关；以及评分定义的定位。"""
+"""D7/D9 supporting analysis: partial correlation after tumour-purity adjustment; and localisation of the score definition."""
 import os, csv, json, math, re
 import numpy as np, pyreadr
 from scipy import stats
@@ -39,10 +39,10 @@ for g, e in ENS.items():
     data[g] = vals
 
 def partial_corr(x, y, z):
-    """控制 z 后 x,y 的偏相关 + n"""
+    """Partial correlation of x,y after controlling z + n"""
     X = np.asarray(x, float); Y = np.asarray(y, float); Z = np.asarray(z, float)
     if len(X) < 6: return None
-    # 残差化
+    # Residualization
     def resid(a, b):
         A = np.column_stack([np.ones_like(b), b])
         beta, *_ = np.linalg.lstsq(A, a, rcond=None)
@@ -77,14 +77,14 @@ for g, _ in pairs:
             'raw_r': round(float(raw_r), 4), 'raw_p': round(float(raw_p), 5), 'n_purity_ok': len(m),
             'partial_adj_purity': partial_corr(xa, ya, za),
         }
-        # 也控制 CN 簇
+        # Also controls CN clusters
         m2 = [i for i, v in enumerate(cns) if v is not None]
         if len(m2) >= 8:
             xb = [x[i] for i in m2]; yb = [y[i] for i in m2]; zb = [cns[i] for i in m2]
             tab[g]['partial_adj_CNcluster'] = partial_corr(xb, yb, zb)
 rep['purity_adjusted'] = tab
 
-# 评分本身 vs 纯度 / CN簇（已在 d7_mdm2_feasibility 有，此处重列以对照）
+# Score itself vs purity / CN cluster (already in d7_mdm2_feasibility, relisted here for comparison)
 m = [(score[c], num(cli[c]['paper_purity'])) for c in score if c in cli and num(cli[c].get('paper_purity')) is not None]
 if len(m) >= 8:
     xs = [a for a, b in m]; ys = [b for a, b in m]
@@ -97,7 +97,7 @@ if len(m) >= 8:
     rep['score_vs_CNcluster'] = {'pearson': [round(float(r), 4), round(float(p), 5)],
                                  'spearman': [round(float(rs), 4), round(float(ps), 5)], 'n': len(m)}
 
-# ---- 定位评分定义脚本 ----
+# ---- Positioning score definition script ----
 defs = []
 for root, dirs, files in os.walk(os.path.join(os.environ.get("LPS_DATA_ROOT", "."), "1")):
     dirs[:] = [d for d in dirs if d not in ('.Rproj.user',)]

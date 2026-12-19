@@ -7,7 +7,7 @@ sink(LOG, split = TRUE)
 say <- function(...) cat(sprintf(...), "\n")
 tt <- function(t0) as.numeric(difftime(Sys.time(), t0, units = "secs"))
 
-say("== Step 3b-2  UMAP 与嵌入一致性 ==")
+say("== Step 3b-2 UMAP and Embedding Consistency ==")
 say("start: %s", format(Sys.time()))
 
 so <- readRDS(file.path(W, "s39_seurat.s3.rds"))
@@ -28,16 +28,16 @@ t0 <- Sys.time()
 so <- RunUMAP(so, dims = 1:30, n_threads = 8, verbose = FALSE)
 say("done in %.1fs", tt(t0))
 
-say("\n-- ★ 嵌入一致性：L3 / L1 kNN 纯度（抽样 3000, k = 10）--")
+say("\n-- ★ Embedding consistency: L3 / L1 kNN purity (sample 3000, k = 10) --")
 for (lv in c("L1", "L2", "L3")) {
   b  <- base_of(so@meta.data[[lv]])
   po <- knn_purity(cbind(so$umap1, so$umap2), so@meta.data[[lv]])
   pw <- knn_purity(Embeddings(so, "umap"), so@meta.data[[lv]])
-  say("%-4s 随机基线 %.4f | 官方坐标 %.4f (%.1fx) | 自算 UMAP %.4f (%.1fx)",
+  say("%-4s random baseline %.4f | official coordinates %.4f (%.1fx) | self-calculated UMAP %.4f (%.1fx)",
       lv, b, po, po / b, pw, pw / b)
 }
 
-say("\n-- 自算 UMAP 的组织分布（每组织质心与离散度）--")
+say("\n-- Tissue distribution of the self-computed UMAP (centroid and dispersion per tissue) --")
 emb <- Embeddings(so, "umap")
 ord <- c("nl", "lipoma", "WDLPS", "DDLPS-WD", "DDLPS-sWD", "DDLPS-DD", "DDLPS-DDK")
 ord <- c(ord[ord %in% unique(so$tissue)], setdiff(sort(unique(so$tissue)), ord))

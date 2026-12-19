@@ -1,11 +1,11 @@
-# s156 · TCGA-SARC C 值口径定案 —— 0.690 vs 0.6175 到底是"分歧"还是"两套评分"？
-# 背景：S4 文档记 TCGA OS Harrell C = 0.6175（CI 0.508-0.727）；
-#       现稿/ s149 复算记 0.690（CI 0.562-0.817）。
-#       线索：SI §"Rationale for score selection" 里 C 评分 = 0.618, CI 0.508-0.727 —— 与 0.6175 逐位吻合。
-# 目的：把三套评分（A / B / C）在同一个 OS 端点、同一份临床表上各算 C 与 HR，一次性定案。
-# 口径：与 S4 / s149 严格一致 —— concordance(Surv~score, reverse=TRUE)，风险约定（高分=风险高）。
-# 幂等：全部覆盖写。
-# 日期：2026-09-25
+# s156 -- TCGA-SARC C-value convention check: is 0.690 vs 0.6175 a disagreement or two different scores?
+# Background: the S4 document records TCGA OS Harrell C = 0.6175 (CI 0.508-0.727);
+#       the current manuscript / s149 recomputation records 0.690 (CI 0.562-0.817).
+#       Clue: SI section "Rationale for score selection" gives score C = 0.618, CI 0.508-0.727 -- matching 0.6175 digit for digit.
+# Purpose: compute C and HR for the three scores (A / B / C) on the same OS endpoint and the same clinical table, to settle the question.
+# Convention: strictly as in S4 / s149 -- concordance(Surv~score, reverse=TRUE), risk convention (high score = higher risk).
+# Idempotent: all outputs overwritten.
+# Date: 2026-09-25
 
 suppressMessages(library(survival))
 
@@ -35,12 +35,12 @@ S <- list(
                  "Lipid_Metabolism_Score", "C (alternative Lipid_Metabolism_Score)")
 )
 
-cat("== 评分文件与匹配情况 ==\n")
+cat("== score files and matching ==\n")
 for (k in names(S)) {
-  cat(sprintf("  %s : 聚合后 key 数 = %d\n", k, nrow(S[[k]])))
+  cat(sprintf("  %s : keys after aggregation = %d\n", k, nrow(S[[k]])))
 }
 
-# ---- 在 OS 上逐套计算 ------------------------------------------------------
+# ---- compute per score on OS -------------------------------------------------
 res <- list()
 for (k in names(S)) {
   m   <- merge(clin, S[[k]][, c("key", "Score")], by = "key", all = FALSE)
@@ -53,7 +53,7 @@ for (k in names(S)) {
 
   cx  <- coxph(Sv ~ sz)
   sm  <- summary(cx)
-  cc  <- concordance(Sv ~ s, reverse = TRUE)   # 风险约定
+  cc  <- concordance(Sv ~ s, reverse = TRUE)   # risk convention
   Cse <- sqrt(cc$var)
 
   res[[k]] <- data.frame(
@@ -73,28 +73,28 @@ for (k in names(S)) {
 R <- do.call(rbind, res)
 rownames(R) <- NULL
 
-cat("\n== TCGA-SARC, endpoint = OS, 风险约定 ==\n")
+cat("\n== TCGA-SARC, endpoint = OS, risk convention ==\n")
 print(R, row.names = FALSE)
 
 write.csv(R, file.path(outdir, "s156_tcga_score_caliber.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
 
-# ---- 与两份文档记载的数值对照 ---------------------------------------------
-cat("\n== 对照 ==\n")
-cat(sprintf("  S4 文档记载        : C = 0.6175 (CI 0.508-0.727), HR/SD = 1.450 (1.006-2.092), P = 0.047\n"))
-cat(sprintf("  现稿 / s149        : C = 0.690  (CI 0.562-0.817), HR/SD = 1.98  (1.30-3.00),   P = 0.0013\n"))
+# ---- compare with the values recorded in the two documents ------------------
+cat("\n== comparison ==\n")
+cat(sprintf("  S4 document            : C = 0.6175 (CI 0.508-0.727), HR/SD = 1.450 (1.006-2.092), P = 0.047\n"))
+cat(sprintf("  current manuscript/s149: C = 0.690  (CI 0.562-0.817), HR/SD = 1.98  (1.30-3.00),   P = 0.0013\n"))
 for (k in names(S)) {
   r <- res[[k]]
-  cat(sprintf("  实测 %s : C = %.4f (CI %.4f-%.4f), HR/SD = %.3f (%.3f-%.3f), P = %s\n",
+  cat(sprintf("  observed %s : C = %.4f (CI %.4f-%.4f), HR/SD = %.3f (%.3f-%.3f), P = %s\n",
               k, r$C_index, r$C_CI_low, r$C_CI_high, r$HR_perSD, r$CI_low, r$CI_high, format(r$P_cox)))
 }
 
-# ---- A 与 C 之间的 bootstrap 配对比较（复现 SI 的 0.072 / P=0.33 说法）------
+# ---- paired bootstrap comparison between A and C (reproduces the SI's 0.072 / P=0.33 statement) --
 mAc <- merge(merge(clin, S$A[, c("key","Score")], by="key"),
                    S$C[, c("key","Score")], by="key", suffixes=c("_A","_C"))
 ok  <- !is.na(mAc$OS_time) & !is.na(mAc$OS_status) & mAc$OS_time > 0
 mAc <- mAc[ok, ]
-cat(sprintf("\n== A 与 C 可比样本数 = %d（事件 %d）==\n", nrow(mAc), sum(mAc$OS_status == 1)))
+cat(sprintf("\n== A vs C comparable samples = %d (events %d) ==\n", nrow(mAc), sum(mAc$OS_status == 1)))
 set.seed(20260925)
 B <- 5000
 Sv <- Surv(mAc$OS_time, mAc$OS_status)
@@ -109,7 +109,7 @@ for (i in seq_len(B)) {
           concordance(Svi ~ mAc$Score_C[idx], reverse = TRUE)$concordance
 }
 d <- d[!is.na(d)]
-cat(sprintf("  C_A = %.4f | C_C = %.4f | 差 = %.4f | 95%% CI %.4f ~ %.4f | P = %.2f\n",
+cat(sprintf("  C_A = %.4f | C_C = %.4f | diff = %.4f | 95%% CI %.4f ~ %.4f | P = %.2f\n",
             ca, cc2, ca - cc2, quantile(d, .025), quantile(d, .975),
             mean(abs(d - mean(d)) >= abs(ca - cc2))))
 

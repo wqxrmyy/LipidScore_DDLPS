@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""卡 D 是否稳健于「评分口径」？
-把同一批端点分别在两个评分上算：
-  A = TCGA_Score.csv（6 基因 z 分均值，公式已验证；审计链 d7/d11/d12 使用）
-  C = 02_feature_scores.csv 的 Lipid_Metabolism_Score（手稿全部图脚本使用；生成脚本缺失）
+"""Is Card D robust to the "scoring convention"?
+Count the same batch of endpoints on two scores:
+  A = TCGA_Score.csv (6-gene z-score mean, formula verified; audit chain d7/d11/d12 used)
+  C = Lipid_Metabolism_Score of 02_feature_scores.csv (used by all figure scripts in the manuscript; the generation script is missing)
 """
 import os, csv, json, math
 import numpy as np
@@ -93,7 +93,7 @@ for nm in ['A', 'C']:
     d['mitotic'] = spear([w['mitotic'] for w in W], [w[nm] for w in W])
     res[nm] = d
 
-# CD36 / CD8A 表达
+# CD36/CD8A expression
 try:
     import pyreadr
     big = pyreadr.read_r(os.path.join(RAW, 'TCGA_LPS_real_log2cpm.rds'))
@@ -139,10 +139,10 @@ json.dump(rep, open(os.path.join(OUT, 'd15f_cardD_two_scores.json'), 'w', encodi
           ensure_ascii=False, indent=2)
 
 L = []
-L.append('===== 卡 D 在两个评分口径下的对照（同一批 50 例）=====')
+L.append('===== Card D under two scoring conventions (same 50 cases) =====')
 L.append(json.dumps({'n_common': rep['n_common']}, ensure_ascii=False))
 L.append('')
-L.append(f"{'端点':32} {'A (审计链用)':>26} {'C (手稿图用)':>26}")
+L.append(f"{'Endpoint':32} {'A (for the audit chain)':>26} {'C (for the manuscript figure)':>26}")
 def fmt(x):
     if not x: return '-'
     if 'r' in x: return f"r={x['r']}, p={x['p']} (n={x['n']})"

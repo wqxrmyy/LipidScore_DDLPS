@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""判定 C（02_feature_scores.csv 的 Lipid_Metabolism_Score，手稿全部图脚本使用）
-究竟是：(i) 同一 6 基因复合评分在「253 样本全域」重新标准化后的版本；
-        (ii) 还是一个完全不同的构造。
-做法：用 TCGA_LPS_real_log2cpm.rds 在全域（feature_scores 的 253 个样本）内对 6 基因做 z 分、
-     取均值，与 C 逐样本比对；同时用 6gene 矩阵（50 样本）做阳性对照。
+"""Decision C (Lipid_Metabolism_Score of 02_feature_scores.csv, used by all figure scripts in the manuscript)
+What exactly is: (i) the re-normalized version of the same 6-gene composite score in the "253 sample universe";
+        (ii) Still a completely different construct.
+Method: Use TCGA_LPS_real_log2cpm.rds to perform z-scores on 6 genes in the entire domain (253 samples of feature_scores).
+     Take the mean value and compare it with C sample by sample; at the same time, use the 6gene matrix (50 samples) as a positive control.
 """
 import os, csv, json
 import numpy as np, pyreadr
@@ -75,13 +75,13 @@ def cmpv(x, y, label):
 
 G6 = list(ENS.keys())
 
-# ① 全域 253 样本内标准化
+# ① Global 253 within-sample standardization
 ss253 = [s for s in cols if s in C]
 rep['n_used_253'] = len(ss253)
 v253 = zmean(G6, ss253)
 cmpv(v253, [C[s] for s in ss253], 'C_vs_6gene_zmean_over_all_samples_used')
 
-# ② 只在 C 的 DDLPS 子集内标准化（50）
+# ② Standardized only within the DDLPS subset of C (50)
 rows = list(csv.DictReader(open(os.path.join(RES, '02_feature_scores.csv'), encoding='utf-8-sig')))
 key = list(rows[0].keys())[0]
 sub = {}
@@ -95,13 +95,13 @@ rep['n_ddlps_in_C'] = len(dd50)
 if len(dd50) >= 20:
     v50 = zmean(G6, dd50)
     cmpv(v50, [C[s] for s in dd50], 'C_vs_6gene_zmean_within_DDLPS_subset')
-    # 与 A 对照
+    # Contrast with A
     a50 = [A[s] for s in dd50 if s in A]
     if len(a50) == len(dd50):
         cmpv(a50, [C[s] for s in dd50], 'A_vs_C_within_DDLPS')
         cmpv(a50, v50, 'A_vs_6gene_zmean_from_log2cpm_within_DDLPS')
 
-# ③ 6gene 矩阵（阳性对照）：应与 A 精确一致
+# ③ 6gene matrix (positive control): should be exactly consistent with A
 res6 = pyreadr.read_r(os.path.join(RAW, 'TCGA_6genes_expr.rds'))
 g6 = res6[list(res6.keys())[0]]
 g6n = [str(g) for g in g6.index]
@@ -110,7 +110,7 @@ M = g6.values.astype(float)
 v6 = np.nanmean(np.vstack([(M[i] - np.nanmean(M[i])) / np.nanstd(M[i], ddof=1) for i in range(M.shape[0])]), axis=0)
 cmpv(v6, [A[c] for c in c6], 'A_vs_6gene_matrix_zmean_positive_control')
 
-# ④ C 与 A、B 在 DDLPS 50 例上的方向一致性（符号翻转检验）
+# ④ Directional consistency between C and A and B on 50 cases of DDLPS (sign flip test)
 if len(dd50) >= 20 and len([s for s in dd50 if s in A]) == len(dd50):
     a = np.array([A[s] for s in dd50]); c = np.array([C[s] for s in dd50])
     rep['A_vs_C_sign_agreement'] = round(float(np.mean(np.sign(a - a.mean()) == np.sign(c - c.mean()))), 4)

@@ -28,9 +28,9 @@ def check(doi):
         return f"ERR {type(e).__name__}: {e}"
 
 out = []
-# Ensembl 2022 数据库引用
+# Ensembl 2022 database citation
 out.append("[ensembl2022] " + check("10.1093/nar/gkab1049"))
-# 备选：Ensembl 2020
+# Alternative: Ensembl 2020
 out.append("[ensembl2020] " + check("10.1093/nar/gkz966"))
 
 open(os.path.join(os.environ.get("LPS_WORK_ROOT", "."), "_work", "ensembl_check.txt"),"w",encoding="utf-8").write("\n".join(out))

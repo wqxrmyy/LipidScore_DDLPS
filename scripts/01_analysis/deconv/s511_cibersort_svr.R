@@ -5,15 +5,15 @@
 # calculation or assertion was changed.
 # ---------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
-# s511_cibersort_svr.R —— 本地复现 CIBERSORT（nu-SVR）流程，避免网页作业
+# s511_cibersort_svr.R -- local reimplementation of the CIBERSORT (nu-SVR) procedure, avoiding a web submission
 #
-# 依据：Newman et al. Nat Methods 2015 的 CIBERSORT 算法
-#   ① 签名矩阵按列归一到和为 1；② 每个样本用 linear kernel 的 nu-SVR 回归
-#   ③ nu 在三值网格 {0.25, 0.5, 0.75} 上取 RMSE 最小者
-#   ④ 系数截断负值后归一到和为 1；⑤ 用置换混合物的基因标签得到零分布 p 值
+# Based on the CIBERSORT algorithm of Newman et al. Nat Methods 2015:
+#   (i) columns of the signature matrix are normalised to sum 1; (ii) each sample is fitted by nu-SVR with a linear kernel
+#   (iii) nu is chosen from the three-value grid {0.25, 0.5, 0.75} as the value with the smallest RMSE
+#   (iv) negative coefficients are set to zero and the rest normalised to sum 1; (v) permuting mixture gene labels gives the null p-value
 #
-# 输入：cibersortx_input/signature_5ct.txt, mixture_GSE221492.txt（均为线性 CPM）
-# 输出：results/CIBERSORTx_Results.txt（与网页版列序兼容）+ 汇总
+# Input: cibersortx_input/signature_5ct.txt, mixture_GSE221492.txt (both linear CPM)
+# Output: results/CIBERSORTx_Results.txt (column order compatible with the web version) + a summary
 
 # paths -- repository layout, see DATA_SOURCES.md
 RES  <- file.path(Sys.getenv("LPS_DATA_ROOT", "."), "results")
@@ -31,14 +31,14 @@ NPERM <- 100L
 NUS   <- c(0.25, 0.5, 0.75)
 set.seed(20261125)
 
-# ---- 读入 -------------------------------------------------------------------
+# ---- read input --------------------------------------------------------------
 sig <- fread(file.path(IN, "signature_5ct.txt"))
 mix <- fread(file.path(IN, "mixture_GSE221492.txt"))
 setnames(sig, 1, "GeneSymbol")
 setnames(mix, 1, "GeneSymbol")
 sig <- sig[!is.na(GeneSymbol) & GeneSymbol != ""]
 mix <- mix[!is.na(GeneSymbol) & GeneSymbol != ""]
-# 同一基因多行时求和
+# Sum rows when a gene appears more than once
 sig <- sig[, lapply(.SD, function(x) sum(as.numeric(x))), by = GeneSymbol]
 mix <- mix[, lapply(.SD, function(x) sum(as.numeric(x))), by = GeneSymbol]
 
@@ -51,13 +51,13 @@ X <- X[g, , drop = FALSE]
 Y <- Y[g, , drop = FALSE]
 cat("genes:", length(g), " types:", ncol(X), " samples:", ncol(Y), "\n")
 
-# 列归一（相对丰度）
+# column normalisation (relative abundance)
 X <- sweep(X, 2, colSums(X), "/")
 Y <- sweep(Y, 2, colSums(Y), "/")
 
 CT <- colnames(X)
 
-# ---- nu-SVR 核心 ------------------------------------------------------------
+# ---- nu-SVR core ------------------------------------------------------------
 fit_svr <- function(X, y, nu) {
   m <- svm(x = X, y = y, type = "nu-regression", kernel = "linear",
            nu = nu, scale = FALSE, fitted = TRUE)
@@ -78,7 +78,7 @@ deconv_one <- function(y, nperm = NPERM) {
     if (is.null(best) || f$rmse < best$rmse) { best <- f; best$nu <- nu }
   }
   if (is.null(best)) return(NULL)
-  # 置换零分布：打乱混合物基因标签，固定最优 nu 重拟合
+  # permutation null: shuffle the gene labels of the mixture and refit at the selected nu
   nullr <- numeric(nperm)
   for (b in seq_len(nperm)) {
     fp <- tryCatch(fit_svr(X, sample(y), best$nu), error = function(e) NULL)
@@ -88,7 +88,7 @@ deconv_one <- function(y, nperm = NPERM) {
   list(w = best$w, r = best$r, rmse = best$rmse, p = pv, nu = best$nu)
 }
 
-# ---- 主循环 -----------------------------------------------------------------
+# ---- main loop -----------------------------------------------------------------
 t0 <- Sys.time()
 res <- matrix(NA_real_, nrow = ncol(Y), ncol = length(CT) + 4,
               dimnames = list(colnames(Y), c(CT, "Correlation", "RMSE", "P-value", "nu")))
@@ -107,7 +107,7 @@ for (j in seq_len(ncol(Y))) {
 }
 cat(sprintf("elapsed: %.1f min\n", as.numeric(difftime(Sys.time(), t0, units = "mins"))))
 
-# ---- 输出（列序与网页版一致） ------------------------------------------------
+# ---- output (column order as in the web version) ---------------------------
 df <- data.frame(Mixture = rownames(res), res[, c(CT, "Correlation", "RMSE", "P-value")],
                  check.names = FALSE, stringsAsFactors = FALSE)
 fwrite(df, file.path(OUT, "CIBERSORTx_Results.txt"), sep = "\t", quote = FALSE, eol = "\n")

@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-#39 Step 1：raw counts 矩阵（550,902,472 B）分块并行下载
-理由：单连接整体 GET 会被拖到 ~10 KB/s 并静默截断；实测 Range 取数可达 ~580 KB/s。
-策略：4 MB 分块 + 每块独立 Range + 多线程 + 逐块落地（断点可续）→ 顺序合并 → gzip 全量校验 → 维度断言 → SHA256
-输出：_work/s39_s1_matrix_report.json / .txt；日志 _work/s39_s1_dl.log
+#39 Step 1: Raw counts matrix (550,902,472 B) is downloaded in parallel in chunks
+Reason: The overall GET for a single connection will be dragged to ~10 KB/s and silently truncated; the measured Range fetch can reach ~580 KB/s.
+Strategy: 4 MB blocks + independent Range for each block + multi-threading + block-by-block implementation (breakpoints can be resumed) → sequential merging → gzip full verification → dimension assertion → SHA256
+Output: _work/s39_s1_matrix_report.json / .txt; log _work/s39_s1_dl.log
 """
 import os, io, json, gzip, time, hashlib, urllib.request, threading, datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -46,7 +46,7 @@ def head_size(url, tries=6):
     return None
 
 def fetch_window(idx):
-    """下载第 idx 块；返回 (idx, 状态字符串, 耗时)"""
+    """Download the idx block; return (idx, status string, time taken)"""
     start = idx * CHUNK
     end = min(start + CHUNK, TOTAL) - 1
     want = end - start + 1
@@ -68,19 +68,19 @@ def fetch_window(idx):
                         break
                     buf += c
             if len(buf) != want:
-                raise ValueError("窗口长度 %d != %d" % (len(buf), want))
+                raise ValueError("Window length %d != %d" % (len(buf), want))
             with open(dst + ".t", "wb") as f:
                 f.write(buf)
             os.replace(dst + ".t", dst)
             return idx, "ok(try%d)" % k, time.time() - t0
         except Exception as e:
-            L("  块 %d 重试 %d/%d: %s: %s" % (idx, k, TRIES, type(e).__name__, str(e)[:60]))
+            L("  chunk %d retry %d/%d: %s: %s" % (idx, k, TRIES, type(e).__name__, str(e)[:60]))
             time.sleep(min(1 + k, 10))
     return idx, "FAIL", time.time() - t0
 
 def main():
     L("=" * 70)
-    L("分块并行下载 raw counts 矩阵  [%s]" % TODAY)
+    L("Chunked parallel download of raw counts matrix [%s]" % TODAY)
     L("=" * 70)
     exp = head_size(URL)
     L("HEAD Content-Length = %s" % exp)
@@ -88,7 +88,7 @@ def main():
     if exp:
         TOTAL = exp
     nchunk = (TOTAL + CHUNK - 1) // CHUNK
-    L("分块数 = %d（每块 %d B，%d 线程）" % (nchunk, CHUNK, WORKERS))
+    L("Number of chunks = %d (%d B per chunk, %d threads)" % (nchunk, CHUNK, WORKERS))
     L("")
 
     done = 0
@@ -101,23 +101,23 @@ def main():
             done += 1
             if st == "FAIL":
                 fails.append(idx)
-                L("[%3d/%3d] 块 %d %s" % (done, nchunk, idx, st))
+                L("[%3d/%3d] chunk %d %s" % (done, nchunk, idx, st))
             elif st == "cached":
                 pass
             else:
                 el = time.time() - t_start
                 rate = (done * CHUNK / 1048576.0) / max(el, 1e-9)
-                L("[%3d/%3d] 块 %d %s %.1fs | 累计 %.1f MB | %.0f KB/s"
+                L("[%3d/%3d] chunk %d %s %.1fs | total %.1f MB | %.0f KB/s"
                   % (done, nchunk, idx, st, dt, done * CHUNK / 1048576.0, rate * 1024))
 
     L("")
-    L("分块完成：%d 块，失败 %d 块 %s" % (nchunk, len(fails), fails[:20]))
+    L("Chunking completed: %d chunks, failed %d chunks %s" % (nchunk, len(fails), fails[:20]))
     if fails:
-        L("!! 存在失败块，未合并。可重跑本脚本续传。")
+        L("!! There is a failed block and it is not merged. You can rerun this script to continue the download.")
         return 1
 
-    # ---- 合并
-    L("按序合并 -> %s" % DST)
+    # ---- Merge
+    L("Merge in order -> %s" % DST)
     tmp = DST + ".part"
     with open(tmp, "wb") as out:
         for i in range(nchunk):
@@ -129,15 +129,15 @@ def main():
                         break
                     out.write(b)
     if os.path.getsize(tmp) != TOTAL:
-        L("!! 合并后长度 %d != %d" % (os.path.getsize(tmp), TOTAL))
+        L("!! Length after merging %d != %d" % (os.path.getsize(tmp), TOTAL))
         return 1
     os.replace(tmp, DST)
-    L("合并完成 %d B (%.1f MB)" % (TOTAL, TOTAL / 1048576.0))
+    L("Merge completed %d B (%.1f MB)" % (TOTAL, TOTAL / 1048576.0))
 
-    # ---- 校验
+    # ---- Verification
     L("")
-    L("=" * 70); L("校验"); L("=" * 70)
-    L("① 全量 gzip 解压…")
+    L("=" * 70); L("check"); L("=" * 70)
+    L("① Full gzip decompression…")
     t0 = time.time(); nbytes = 0; ok = True; info = ""
     try:
         with gzip.open(DST, "rb") as g:
@@ -148,14 +148,14 @@ def main():
                 nbytes += len(b)
     except Exception as e:
         ok = False; info = "%s: %s" % (type(e).__name__, str(e))
-    L("   解压 %s：%s（%.1fs）" % ("成功" if ok else "失败",
+    L("Unzip %s: %s (%.1fs)" % ("success" if ok else "fail",
                                   ("%d B" % nbytes) if ok else info, time.time() - t0))
 
     dims = None
     if ok:
         with gzip.open(DST, "rt", encoding="utf-8", errors="replace") as g:
             hdr = [g.readline().rstrip("\n") for _ in range(6)]
-        L("② MatrixMarket 头部：")
+        L("② MatrixMarket header:")
         for i, h in enumerate(hdr[:4]):
             L("   L%d: %s" % (i + 1, h[:110]))
         for h in hdr:
@@ -164,9 +164,9 @@ def main():
                 if len(p) >= 3:
                     dims = tuple(int(x) for x in p[:3])
                 break
-        L("③ 维度 = %s" % (dims,))
-        L("   断言 features(行)==49632 : %s" % ("OK" if dims and dims[0] == 49632 else "FAIL"))
-        L("   断言 cells(列)==102753   : %s" % ("OK" if dims and dims[1] == 102753 else "FAIL"))
+        L("③ Dimension = %s" % (dims,))
+        L("Assert features(line)==49632: %s" % ("OK" if dims and dims[0] == 49632 else "FAIL"))
+        L("Assert cells(column)==102753: %s" % ("OK" if dims and dims[1] == 102753 else "FAIL"))
 
     L("④ SHA256…")
     t0 = time.time()

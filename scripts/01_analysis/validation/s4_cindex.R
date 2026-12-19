@@ -1,9 +1,9 @@
 # ============================================================
-# S4 · 判别度指标口径核查
-#   1) 真 Harrell C-index（survival::concordance）
-#   2) 复现手稿的朴素固定时点 AUC（Figure6 的做法，无 IPCW）
-#   3) 正确的时间依赖 AUC（timeROC，IPCW）
-#   队列：TCGA-SARC (OS, n=50) / GSE30929 all (DFS, n=140) / GSE30929 DDLPS (DFS, n=40)
+# S4 - discrimination-metric convention check
+#   1) true Harrell C-index (survival::concordance)
+#   2) naive fixed-time AUC as in the manuscript (Figure 6 approach, no IPCW)
+#   3) proper time-dependent AUC (timeROC, IPCW)
+#   cohorts: TCGA-SARC (OS, n=50) / GSE30929 all (DFS, n=140) / GSE30929 DDLPS (DFS, n=40)
 # ============================================================
 suppressWarnings(suppressMessages({
   library(survival)
@@ -12,7 +12,7 @@ suppressWarnings(suppressMessages({
 setwd(file.path(Sys.getenv("LPS_DATA_ROOT", "."), "1"))
 set.seed(20260917)
 
-cat("==================== 环境 ====================\n")
+cat("==================== environment ====================\n")
 cat("R:", R.version.string, "\n")
 for (p in c("survival", "pROC", "timeROC", "survivalROC", "riskRegression")) {
   cat(sprintf("  %-16s %s\n", p, requireNamespace(p, quietly = TRUE)))
@@ -27,25 +27,25 @@ tc <- tc[!is.na(tc$OS_time) & !is.na(tc$OS_status), , drop = FALSE]
 tc$score <- scores[rownames(tc), "Lipid_Metabolism_Score"]
 tc$t_yr <- tc$OS_time / 365
 cat("\n==================== TCGA-SARC (OS) ====================\n")
-cat("n =", nrow(tc), " 事件 =", sum(tc$OS_status), " 随访(年) 中位 =",
-    round(median(tc$t_yr), 2), " 最大 =", round(max(tc$t_yr), 2), "\n")
+cat("n =", nrow(tc), " events =", sum(tc$OS_status), " median follow-up (years) =",
+    round(median(tc$t_yr), 2), " max =", round(max(tc$t_yr), 2), "\n")
 
 harrell <- function(t, e, s, label) {
   fit <- survConcordance(Surv(t, e) ~ s)
   cval <- fit$concordance
-  # 标准误：用 concordance() 的 variance（仅 survival>=3.0 可用）
+  # standard error: use the variance component of concordance() (requires survival >= 3.0)
   se <- tryCatch({
     cf <- concordance(Surv(t, e) ~ s)
     sqrt(cf$var)
   }, error = function(e) NA_real_)
-  cat(sprintf("  [真 Harrell C] %-22s C = %.4f  (SE %.4f, 95%%CI %.3f-%.3f)\n",
+  cat(sprintf("  [true Harrell C] %-22s C = %.4f  (SE %.4f, 95%%CI %.3f-%.3f)\n",
               label, cval, se, cval - 1.96 * se, cval + 1.96 * se))
   invisible(cval)
 }
 
 c_tcga <- harrell(tc$t_yr, tc$OS_status, tc$score, "TCGA-SARC OS")
 
-# ---------- 2. 复现手稿的朴素时点 AUC ----------
+# ---------- 2. naive time-point AUC as in the manuscript ----------
 naive_auc <- function(time, status, score, yr) {
   st <- ifelse(time <= yr & status == 1, 1, ifelse(time > yr, 0, NA))
   ok <- !is.na(st)
@@ -55,17 +55,17 @@ naive_auc <- function(time, status, score, yr) {
   }
   list(auc = NA, n = sum(ok), npos = NA)
 }
-cat("\n  --- 复现手稿 Figure6A 的朴素时点 AUC（无 IPCW）---\n")
+cat("\n  --- naive time-point AUC reproducing Figure 6A (no IPCW) ---\n")
 naive_res <- list()
 for (yr in c(1, 3, 5)) {
   r <- naive_auc(tc$t_yr, tc$OS_status, tc$score, yr)
   naive_res[[as.character(yr)]] <- r
-  cat(sprintf("    %d-year: AUC = %.3f   (纳入 %d 例, 事件 %s)\n", yr, r$auc, r$n,
+  cat(sprintf("    %d-year: AUC = %.3f   (n = %d, events %s)\n", yr, r$auc, r$n,
               ifelse(is.na(r$npos), "NA", r$npos)))
 }
 
-# ---------- 3. 正确的时间依赖 AUC ----------
-cat("\n  --- 时间依赖 AUC（IPCW, timeROC）---\n")
+# ---------- 3. proper time-dependent AUC ----------
+cat("\n  --- time-dependent AUC (IPCW, timeROC) ---\n")
 td_res <- NULL
 if (requireNamespace("timeROC", quietly = TRUE)) {
   tr <- timeROC::timeROC(T = tc$t_yr, delta = tc$OS_status,
@@ -76,34 +76,34 @@ if (requireNamespace("timeROC", quietly = TRUE)) {
   cat(sprintf("    AUC(t=5) = %.4f  (SE %.4f)\n", tr$AUC[3], tr$inference$vect_sd_1[3]))
   td_res <- tr$AUC
 } else {
-  cat("    timeROC 未安装，跳过\n")
+  cat("    timeROC not installed; skipped\n")
 }
 
 # ---------- 4. GSE30929 ----------
 cat("\n==================== GSE30929 (DFS) ====================\n")
 g <- readRDS(file.path(Sys.getenv("LPS_DATA_ROOT", "."), "2", "raw", "bulk", "GSE30929_clinical_all.rds"))
-cat("总样本 =", nrow(g), "  亚型:", paste(names(table(g$subtype)), table(g$subtype), sep = "=", collapse = " "), "\n")
-cat("随访(月) 中位 =", round(median(g$OS_time), 1), " 最大 =", round(max(g$OS_time), 1),
-    " 事件 =", sum(g$OS_status), "\n")
+cat("total samples =", nrow(g), "  subtypes:", paste(names(table(g$subtype)), table(g$subtype), sep = "=", collapse = " "), "\n")
+cat("median follow-up (months) =", round(median(g$OS_time), 1), " max =", round(max(g$OS_time), 1),
+    " events =", sum(g$OS_status), "\n")
 
-c_g_all <- harrell(g$OS_time, g$OS_status, g$LipidScore, "GSE30929 全队列 DFS")
+c_g_all <- harrell(g$OS_time, g$OS_status, g$LipidScore, "GSE30929 full cohort DFS")
 gd <- g[g$subtype == "dedifferentiated", , drop = FALSE]
-cat("  DDLPS 子集 n =", nrow(gd), " 事件 =", sum(gd$OS_status), "\n")
+cat("  DDLPS subset n =", nrow(gd), " events =", sum(gd$OS_status), "\n")
 c_g_dd <- harrell(gd$OS_time, gd$OS_status, gd$LipidScore, "GSE30929 DDLPS DFS")
 
-cat("\n==================== 汇总对照 ====================\n")
-cat(sprintf("%-30s %-12s %-12s %-12s\n", "队列", "手稿值", "真HarrellC", "朴素1yrAUC"))
+cat("\n==================== summary table ====================\n")
+cat(sprintf("%-30s %-12s %-12s %-12s\n", "cohort", "manuscript", "true Harrell C", "naive 1yr AUC"))
 cat(sprintf("%-30s %-12s %-12.4f %-12s\n", "TCGA-SARC (OS, n=50)", "0.720",
             c_tcga, sprintf("%.3f", naive_res[["1"]]$auc)))
 cat(sprintf("%-30s %-12s %-12.4f %-12s\n", "GSE30929 all (DFS, n=140)", "0.629", c_g_all, "-"))
 cat(sprintf("%-30s %-12s %-12.4f %-12s\n", "GSE30929 DDLPS (DFS, n=40)", "0.580", c_g_dd, "-"))
 if (!is.null(td_res)) {
-  cat(sprintf("\n手稿的 1/3/5 年 AUC (0.72 / 0.68 / 0.65)\n  朴重复现: %.3f / %.3f / %.3f\n  正确 IPCW: %.4f / %.4f / %.4f\n",
+  cat(sprintf("\nmanuscript 1/3/5-year AUC (0.72 / 0.68 / 0.65)\n  naive reproduction: %.3f / %.3f / %.3f\n  proper IPCW: %.4f / %.4f / %.4f\n",
               naive_res[["1"]]$auc, naive_res[["3"]]$auc, naive_res[["5"]]$auc,
               td_res[1], td_res[2], td_res[3]))
 }
 
-# ---------- 5. 落盘 ----------
+# ---------- 5. write to disk ----------
 out <- data.frame(
   cohort = c("TCGA-SARC_OS", "GSE30929_DFS", "GSE30929_DDLPS_DFS"),
   n = c(nrow(tc), nrow(g), nrow(gd)),
@@ -118,4 +118,4 @@ td <- data.frame(horizon_yr = c(1, 3, 5),
                  ipcw_auc = if (is.null(td_res)) NA else as.numeric(td_res))
 write.csv(td, file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s4_auc_tcga.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
-cat("\n已写出 s4_cindex.csv / s4_auc_tcga.csv\nDONE\n")
+cat("\nwrote s4_cindex.csv / s4_auc_tcga.csv\nDONE\n")

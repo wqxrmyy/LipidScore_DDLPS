@@ -1,12 +1,12 @@
 # s150_gse30929_verify.R
-# 目的：对 GSE30929 用同一份本机文件，实测四件事，判定现稿 Table S6 的数值
-#      与 S4 文档的数值哪一套可复现。
-#   (1) 全队列 median-split HR (High vs Low) + Harrell C
-#   (2) DDLPS 亚组 (subtype == dedifferentiated) HR + C
-#   (3) 评分区分 WD / DD 的 AUC
-#   (4) High 组的亚型构成
-# 产物：_work/s148_out/s150_gse30929_verify.csv（幂等覆盖）
-# 口径：C-index 一律“风险约定”(reverse=TRUE, 高分=风险高)
+# Purpose: on GSE30929, using the same local files, measure four things and decide which set of values is reproducible:
+#       the current Table S6 values or the S4 document values.
+#   (1) full-cohort median-split HR (High vs Low) + Harrell C
+#   (2) DDLPS subgroup (subtype == dedifferentiated) HR + C
+#   (3) AUC of the score for separating WD / DD
+#   (4) subtype composition of the High group
+# Output: _work/s148_out/s150_gse30929_verify.csv (overwritten; idempotent)
+# Convention: C-index always under the risk convention (reverse=TRUE, high score = higher risk)
 
 suppressPackageStartupMessages({
   library(survival)
@@ -17,16 +17,16 @@ IN  <- file.path(Sys.getenv("LPS_DATA_ROOT", "."), "2", "raw", "bulk", "GSE30929
 OUT <- file.path(Sys.getenv("LPS_WORK_ROOT", "."), "_work", "s148_out", "s150_gse30929_verify.csv")
 
 d <- read.csv(IN, stringsAsFactors = FALSE)
-cat("=== 输入 ===\n")
+cat("=== input ===\n")
 cat("file :", IN, "\n")
 cat("rows :", nrow(d), "\n")
 cat("cols :", paste(names(d), collapse = ", "), "\n")
-cat("subtype 取值:\n"); print(table(d$subtype, useNA = "ifany"))
-cat("ScoreGroup 取值:\n"); print(table(d$ScoreGroup, useNA = "ifany"))
-cat("train_test 取值:\n"); print(table(d$train_test, useNA = "ifany"))
+cat("subtype values:\n"); print(table(d$subtype, useNA = "ifany"))
+cat("ScoreGroup values:\n"); print(table(d$ScoreGroup, useNA = "ifany"))
+cat("train_test values:\n"); print(table(d$train_test, useNA = "ifany"))
 cat("\n")
 
-# 统一列名
+# harmonise column names
 d$time   <- as.numeric(d$OS_time)
 d$status <- as.numeric(d$OS_status)
 d$score  <- as.numeric(d$LipidScore)
@@ -55,7 +55,7 @@ fitset <- function(x, label) {
              stringsAsFactors = FALSE)
 }
 
-cat("=== (1)(2) 各层 HR / C ===\n")
+cat("=== (1)(2) HR / C by stratum ===\n")
 res <- list()
 res[["all"]] <- fitset(d, "GSE30929 all")
 if ("dedifferentiated" %in% d$subtype)
@@ -64,7 +64,7 @@ if (any(grepl("^well", d$subtype, ignore.case = TRUE)))
   res[["wd"]] <- fitset(d[grepl("^well", d$subtype, ignore.case = TRUE), ], "GSE30929 WD")
 R <- do.call(rbind, res)
 
-cat("\n=== (3) 评分区分 WD vs DD 的 AUC ===\n")
+cat("\n=== (3) AUC of the score for separating WD vs DD ===\n")
 sub <- d[d$subtype %in% c("dedifferentiated", "well-differentiated"), ]
 sub$isDD <- as.integer(sub$subtype == "dedifferentiated")
 if (length(unique(sub$isDD)) == 2) {
@@ -72,14 +72,14 @@ if (length(unique(sub$isDD)) == 2) {
   cat(sprintf("score -> DD vs WD      AUC = %.4f (n=%d)\n", as.numeric(pROC::auc(r_dd)), nrow(sub)))
   r_wd <- pROC::roc(1 - sub$isDD, sub$score, quiet = TRUE)
   cat(sprintf("score -> WD vs rest    AUC = %.4f\n", as.numeric(pROC::auc(r_wd))))
-  cat(sprintf("(1-AUC_dd) 等价 WD 侧 = %.4f\n", 1 - as.numeric(pROC::auc(r_dd))))
+  cat(sprintf("(1-AUC_dd) is the WD-side equivalent = %.4f\n", 1 - as.numeric(pROC::auc(r_dd))))
 }
 
-cat("\n=== (4) High/Low 组的亚型构成 ===\n")
+cat("\n=== (4) subtype composition of the High/Low groups ===\n")
 d$grp <- ifelse(d$score >= median(d$score), "High", "Low")
 print(table(d$grp, d$subtype))
 
-cat("\n=== (5) High/Low 组事件与中位随访 ===\n")
+cat("\n=== (5) events and median follow-up of the High/Low groups ===\n")
 for (g in c("High", "Low")) {
   z <- d[d$grp == g, ]
   cat(sprintf("%s: n=%d events=%d\n", g, nrow(z), sum(z$status == 1)))
@@ -88,4 +88,4 @@ for (g in c("High", "Low")) {
 dir.create(dirname(OUT), recursive = TRUE, showWarnings = FALSE)
 if (file.exists(OUT)) file.remove(OUT)
 write.csv(R, OUT, row.names = FALSE)
-cat("\n落盘:", OUT, "\n")
+cat("\nwrote:", OUT, "\n")
